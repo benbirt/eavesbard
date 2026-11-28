@@ -8,7 +8,7 @@ locals {
 }
 
 resource "posthog_dashboard" "usage" {
-  name        = "Usage"
+  name        = "Eavesbard usage"
   description = "How Eavesbard is used. Managed in github.com/benbirt/eavesbard (posthog/): change it there, not here."
 }
 
