@@ -1,4 +1,4 @@
-// PostHog's "Usage" dashboard (DESIGN.md 7.11): each insight's name,
+// PostHog's "Eavesbard usage" dashboard (DESIGN.md 7.11): each insight's name,
 // description, tile and query. Typed against the app's own events
 // (src/analytics-events.ts), so a chart can only use an event the app sends,
 // and break down or average by a property that event has. write-insights.ts
