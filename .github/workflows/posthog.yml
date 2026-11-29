@@ -1,14 +1,15 @@
 name: PostHog
 
 # Keeps PostHog's usage dashboard in line with posthog/ (DESIGN.md 7.11),
-# through benbirt/github-infra's tofu.yml (which handles concurrency): checks
-# the queries against PostHog first (//posthog:check_queries), plans on pull
-# requests that change it without locking state, applies on pushes and manual
-# runs on main, and runs a daily drift check at 06:57 UTC that opens or comments
-# on a 'drift' issue and fails when live configuration differs, closing the
-# issue when it no longer does. State is in Cloudflare R2. Dependabot's pull
-# requests get the same secrets from the repository's Dependabot secrets, so its
-# provider updates are planned too.
+# through benbirt/github-infra's tofu.yml (which handles concurrency). Runs
+# //posthog:insights.check first because `tofu plan` does not check queries.
+# Plans pull requests that touch these paths without locking state, applies
+# pushes and manual runs on main, and runs a daily drift check at 06:57 UTC
+# (opening or commenting on a 'drift' issue and failing when live configuration
+# differs, closing it once it matches again). State is in Cloudflare R2, using
+# the token's ID (r2_access_key_id) and its SHA-256 as the S3 keys. Dependabot
+# pull requests receive the same secrets from Dependabot secrets, so provider
+# updates are planned too.
 
 on:
   push:
@@ -44,7 +45,7 @@ jobs:
     with:
       target: //posthog:posthog
       r2_access_key_id: 85b3206dacf1d658816c59d0cfa2daa6
-      check: //posthog:check_queries
+      check: //posthog:insights.check
     secrets:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       POSTHOG_API_KEY: ${{ secrets.POSTHOG_API_KEY }}

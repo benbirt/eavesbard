@@ -3,6 +3,8 @@
 # from KDE Wallet (stored with secret-tool, see DESIGN.md 7.11). CI normally
 # applies it, on pushes to main; this is for trying a change first.
 #   posthog/run.sh plan|apply|check-queries
+# `check-queries` runs //posthog:insights.check against PostHog's query API,
+# because `tofu plan` does not check queries.
 set -o errexit -o nounset -o pipefail
 
 secret() { nix shell nixpkgs#libsecret --command secret-tool lookup "$@"; }
@@ -19,7 +21,7 @@ case "${1:-}" in
     export AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY
     exec bazel run "//posthog:posthog.$1"
     ;;
-  check-queries) exec bazel run //posthog:check_queries ;;
+  check-queries) exec bazel run //posthog:insights.check ;;
   *)
     echo "usage: $0 plan|apply|check-queries" >&2
     exit 2
