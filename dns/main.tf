@@ -5,8 +5,8 @@
 # Credentials come from the environment:
 #   CLOUDFLARE_API_TOKEN                       Eavesbard's Cloudflare token (DESIGN.md 8): DNS,
 #                                              redirects and the state bucket
-#   AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY   the state bucket's S3 keys, derived from that token
-#                                              by tools/r2-keys.sh
+#   AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY   the state bucket's S3 keys: that token's ID
+#                                              and its SHA-256
 # Locally (on termina, with the keys in KDE Wallet): dns/run.sh plan
 
 terraform {

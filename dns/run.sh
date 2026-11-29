@@ -21,8 +21,10 @@ api() {
 
 case "${1:-}" in
   plan | apply)
-    keys=$("$(dirname "$0")/../tools/r2-keys.sh")
-    while IFS='=' read -r name value; do export "$name=$value"; done <<<"$keys"
+    # The state bucket's S3 keys: the token's ID, and the token's SHA-256.
+    AWS_ACCESS_KEY_ID=85b3206dacf1d658816c59d0cfa2daa6
+    AWS_SECRET_ACCESS_KEY=$(printf '%s' "$CLOUDFLARE_API_TOKEN" | sha256sum | cut -d ' ' -f 1)
+    export AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY
     exec bazel run "//dns:dns.$1"
     ;;
   records)
