@@ -1,85 +1,18 @@
-// PostHog's "Eavesbard usage" dashboard (DESIGN.md 7.11): each insight's name,
-// description, tile and query. Typed against the app's own events
-// (src/analytics-events.ts), so a chart can only use an event the app sends,
-// and break down or average by a property that event has. write-insights.ts
-// writes this as insights.json for dashboard.tf; check-queries.ts runs each
-// query through PostHog's API, which checks it against PostHog's schema.
+// Insights for PostHog's "Eavesbard usage" dashboard (DESIGN.md 7.11). The
+// query builders come from benbirt/posthog and are typed against
+// src/analytics-events.ts, so a chart can only use an event the app sends and
+// a property that event has. Passing PRODUCTION_HOST restricts every query to
+// eavesbard.com, keeping stray test or fork traffic off the dashboard.
+// //posthog:insights writes this as insights.json for dashboard.tf.
+// //posthog:insights.check runs each query through PostHog's query API,
+// because `tofu plan` does not check queries.
 
-import { PRODUCTION_HOST, type AnalyticsEvent, type EventName } from "../src/analytics-events.js";
+import { dashboard, type Insight } from "@benbirt/posthog-dashboard";
+import { PRODUCTION_HOST, type AnalyticsEvent } from "../src/analytics-events.js";
 
-/** An event's own properties (everything but its name). */
-type PropertyOf<E extends EventName> = Exclude<keyof Extract<AnalyticsEvent, { name: E }>, "name"> & string;
-/** The properties of an event that are numbers, so can be averaged. */
-type NumberPropertyOf<E extends EventName> = {
-  [P in PropertyOf<E>]: Extract<AnalyticsEvent, { name: E }>[P] extends number ? P : never;
-}[PropertyOf<E>];
+const { trend, funnel } = dashboard<AnalyticsEvent>(PRODUCTION_HOST);
 
-/** Where a tile sits on PostHog's 12-column dashboard grid. */
-interface Tile {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-
-export interface Insight {
-  name: string;
-  description: string;
-  tile: Tile;
-  /** PostHog's query, as its insight API takes it. */
-  query: { kind: "InsightVizNode"; source: Record<string, unknown> };
-}
-
-const LAST_90_DAYS = { date_from: "-90d" };
-
-// Only events from the site itself. The app sends none from anywhere else, but a test or a
-// fork that slipped past that would otherwise show up here.
-const FROM_THE_SITE = [{ type: "event", key: "$host", operator: "exact", value: PRODUCTION_HOST }];
-
-/** How many times an event happened, how many visitors it had, or the average of one of its numbers. */
-type Measure<E extends EventName> = { math: "total" | "dau" } | { math: "avg"; of: NumberPropertyOf<E> };
-
-/** A chart of an event over the last 90 days, optionally split by one of its properties. */
-function trend<E extends EventName>(
-  event: E,
-  options: Measure<E> & {
-    interval: "day" | "week";
-    breakdown?: PropertyOf<E>;
-    /** Totals as bars, one per breakdown value, instead of lines over time. */
-    asBars?: boolean;
-  },
-): Insight["query"] {
-  return {
-    kind: "InsightVizNode",
-    source: {
-      kind: "TrendsQuery",
-      dateRange: LAST_90_DAYS,
-      properties: FROM_THE_SITE,
-      interval: options.interval,
-      series: [
-        { kind: "EventsNode", event, math: options.math, ...("of" in options && { math_property: options.of }) },
-      ],
-      ...(options.breakdown && { breakdownFilter: { breakdown: options.breakdown, breakdown_type: "event" } }),
-      ...(options.asBars && { trendsFilter: { display: "ActionsBarValue" } }),
-    },
-  };
-}
-
-/** The share of visitors who go on through each step, in order, within a day. */
-function funnel(steps: [EventName, string][]): Insight["query"] {
-  return {
-    kind: "InsightVizNode",
-    source: {
-      kind: "FunnelsQuery",
-      dateRange: LAST_90_DAYS,
-      properties: FROM_THE_SITE,
-      series: steps.map(([event, label]) => ({ kind: "EventsNode", event, custom_name: label })),
-      funnelsFilter: { funnelWindowInterval: 1, funnelWindowIntervalUnit: "day", funnelOrderType: "ordered" },
-    },
-  };
-}
-
-/** The dashboard, row by row. The keys name the resources in dashboard.tf, so renaming one replaces its insight. */
+/** The dashboard, row by row. Keys identify the OpenTofu insight instances, so renaming one replaces its insight. */
 export const INSIGHTS: Record<string, Insight> = {
   visitors: {
     name: "Visitors per day",

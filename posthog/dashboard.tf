@@ -1,33 +1,34 @@
-# The usage dashboard, from insights.json: each insight's name, description,
-# tile and query, written from insights.ts, where they're typed against the
-# app's events. Visitors are counted per day only (cookieless), so a week's
-# or month's visitors aren't the sum of its days.
+# The "Eavesbard usage" dashboard, its insights and layout, built from
+# insights.json (//posthog:insights) by the module in benbirt/posthog.
+# rules_tofu supplies that module from @posthog//dashboard, so `tofu init`
+# fetches nothing from git.
+#
+# The moved blocks carry the existing resources into module.usage without
+# changing anything in PostHog. Delete them once this has been applied.
 
 locals {
   insights = jsondecode(file("${path.module}/insights.json"))
 }
 
-resource "posthog_dashboard" "usage" {
+module "usage" {
+  source = "git::https://github.com/benbirt/posthog.git//dashboard"
+
   name        = "Eavesbard usage"
   description = "How Eavesbard is used. Managed in github.com/benbirt/eavesbard (posthog/): change it there, not here."
+  insights    = local.insights
 }
 
-resource "posthog_insight" "usage" {
-  for_each = local.insights
-
-  name          = each.value.name
-  description   = each.value.description
-  query_json    = jsonencode(each.value.query)
-  dashboard_ids = [posthog_dashboard.usage.id]
+moved {
+  from = posthog_dashboard.usage
+  to   = module.usage.posthog_dashboard.this
 }
 
-resource "posthog_dashboard_layout" "usage" {
-  dashboard_id = posthog_dashboard.usage.id
+moved {
+  from = posthog_insight.usage
+  to   = module.usage.posthog_insight.this
+}
 
-  # Each tile carries its own position, so the order here (by key) doesn't matter.
-  tiles = [for key, insight in local.insights : {
-    insight_id       = posthog_insight.usage[key].id
-    layouts_json     = jsonencode({ sm = insight.tile })
-    show_description = true
-  }]
+moved {
+  from = posthog_dashboard_layout.usage
+  to   = module.usage.posthog_dashboard_layout.this
 }

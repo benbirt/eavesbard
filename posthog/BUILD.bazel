@@ -1,52 +1,40 @@
-load("@aspect_rules_js//js:defs.bzl", "js_binary", "js_run_binary")
+load("@posthog//dashboard:defs.bzl", "posthog_insights")
 load("@rules_tofu//tf:defs.bzl", "tf_deploy")
 load("//tools:ts.bzl", "ts_lib")
 
 # The dashboard's insights, typed against the app's events (insights.ts).
 ts_lib(
-    name = "insights",
-    srcs = [
-        "check-queries.ts",
-        "insights.ts",
-        "write-insights.ts",
-    ],
+    name = "lib",
+    srcs = ["insights.ts"],
     tsconfig = "//:tsconfig_node",
     deps = [
+        "//:node_modules/@benbirt/posthog-dashboard",
         "//:node_modules/@types/node",
         "//src:app",
     ],
 )
 
-js_binary(
-    name = "write_insights",
-    data = [":insights"],
-    entry_point = "write-insights.js",
+# Writes insights.ts as insights.json (:insights) and defines :insights.check,
+# which runs each query through PostHog's query API (using POSTHOG_API_KEY)
+# because `tofu plan` does not check queries.
+posthog_insights(
+    name = "insights",
+    lib = ":lib",
+    project = "306168",
 )
 
-js_run_binary(
-    name = "insights_json",
-    outs = ["insights.json"],
-    args = ["$(rootpath insights.json)"],
-    tool = ":write_insights",
-)
-
-# Runs each query through PostHog's API, which checks it; needs POSTHOG_API_KEY.
-js_binary(
-    name = "check_queries",
-    data = [":insights"],
-    entry_point = "check-queries.js",
-)
-
-# PostHog's usage dashboard (main.tf, dashboard.tf). `bazel build //posthog`
-# validates it; posthog/run.sh plans or applies it with the keys from KDE
-# Wallet, and CI does the same with repository secrets
-# (.github/workflows/posthog.yml).
+# PostHog's usage dashboard (main.tf, dashboard.tf). `@posthog//dashboard`
+# supplies the OpenTofu module locally so `tofu init` fetches nothing from
+# git. `bazel build //posthog` validates it. posthog/run.sh plans or applies
+# it with the keys from KDE Wallet, and CI does the same with repository
+# secrets (.github/workflows/posthog.yml).
 tf_deploy(
     name = "posthog",
     srcs = [
         "dashboard.tf",
         "main.tf",
     ],
-    data = [":insights_json"],
+    data = [":insights"],
     providers = ["@tf_providers//posthog/posthog"],
+    deps = ["@posthog//dashboard"],
 )

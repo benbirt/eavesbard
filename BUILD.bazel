@@ -1,8 +1,17 @@
+load("@aspect_rules_js//npm:defs.bzl", "npm_link_package")
 load("@aspect_rules_ts//ts:defs.bzl", "ts_config")
 load("@npm//:defs.bzl", "npm_link_all_packages")
 load("@rules_tofu//tf:defs.bzl", "tf_library")
 
 npm_link_all_packages(name = "node_modules")
+
+# Query builders (trend, funnel) for posthog/insights.ts, linked from @posthog
+# rather than pnpm-lock.yaml.
+npm_link_package(
+    name = "node_modules/@benbirt/posthog-dashboard",
+    src = "@posthog//dashboard:pkg",
+    visibility = ["//posthog:__pkg__"],
+)
 
 # Browser code.
 ts_config(
