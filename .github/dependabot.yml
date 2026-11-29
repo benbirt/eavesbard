@@ -2,8 +2,9 @@
 # workspace) so the shared lockfiles don't conflict between them.
 #
 # Not covered: .bazelversion and, in MODULE.bazel, the bazel_dep versions and
-# the Node version, which bazel-updates.yaml advances (Dependabot cannot
-# evaluate a MODULE.bazel whose rules_js extensions read package.json).
+# the Node version. Dependabot cannot evaluate a MODULE.bazel whose rules_js
+# extensions read package.json; scheduled-bazel-updates.yaml in
+# https://github.com/benbirt/github-infra advances them instead.
 version: 2
 updates:
   # package.json and pnpm-lock.yaml: the app's, and the experiments' own.
