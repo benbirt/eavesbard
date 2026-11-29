@@ -1,9 +1,13 @@
 name: DNS
 
-# Keeps eavesbard.com's DNS records in Cloudflare in line with dns/
-# (DESIGN.md 8): plans on pull requests that change them, applies on pushes to
-# main. State is in Cloudflare R2, beside the PostHog configuration's, and the
-# concurrency rules are the same as in posthog.yml, which explains them.
+# Keeps Eavesbard's DNS records in Cloudflare in line with dns/ (DESIGN.md 8),
+# through benbirt/github-infra's tofu.yml (which handles concurrency): plans on
+# pull requests that change them without locking state, applies on pushes and
+# manual runs on main, and runs a daily drift check at 06:51 UTC that opens or
+# comments on a 'drift' issue and fails when live configuration differs, closing
+# the issue when it no longer does. State is in Cloudflare R2, beside the
+# PostHog configuration's; Dependabot's pull requests are planned too, using
+# Dependabot secrets.
 
 on:
   push:
@@ -25,41 +29,18 @@ on:
       - "MODULE.bazel"
       - "MODULE.bazel.lock"
       - ".github/workflows/dns.yml"
+  schedule:
+    - cron: "51 6 * * *"
   workflow_dispatch:
 
 permissions:
   contents: read
-
-concurrency:
-  group: dns-${{ github.event_name == 'pull_request' && format('plan-{0}', github.event.pull_request.number) || 'apply' }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  issues: write
 
 jobs:
   dns:
-    # Pull requests from forks get no secrets, so there's nothing to plan with.
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-latest
-    env:
+    uses: benbirt/github-infra/.github/workflows/tofu.yml@70400b5a6876c703fda882ffee0b7a957b57c2fc # v1.2.0
+    with:
+      target: //dns:dns
+    secrets:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-    steps:
-      - uses: actions/checkout@v7
-      # The state bucket's S3 keys, derived from the Cloudflare token and
-      # masked in the log.
-      - name: R2 keys
-        run: |
-          keys=$(tools/r2-keys.sh)
-          while IFS= read -r line; do
-            echo "::add-mask::${line#*=}"
-            echo "$line" >> "$GITHUB_ENV"
-          done <<<"$keys"
-      - uses: bazel-contrib/setup-bazel@0.19.2
-        with:
-          bazelisk-cache: true
-          disk-cache: ${{ github.workflow }}
-          repository-cache: true
-      - name: Plan
-        if: github.event_name == 'pull_request'
-        run: bazel run //dns:dns.plan -- -lock=false -no-color
-      - name: Apply
-        if: github.event_name != 'pull_request'
-        run: bazel run //dns:dns.apply -- -lock-timeout=15m -auto-approve -no-color

@@ -1,10 +1,14 @@
 name: PostHog
 
-# Keeps PostHog's usage dashboard in line with posthog/ (DESIGN.md 7.11):
-# plans on pull requests that change it, applies on pushes to main. State is
-# in Cloudflare R2, locked while a run uses it. Dependabot's pull requests get
-# the same secrets from the repository's Dependabot secrets, so its provider
-# updates are planned too.
+# Keeps PostHog's usage dashboard in line with posthog/ (DESIGN.md 7.11),
+# through benbirt/github-infra's tofu.yml (which handles concurrency): checks
+# the queries against PostHog first (//posthog:check_queries), plans on pull
+# requests that change it without locking state, applies on pushes and manual
+# runs on main, and runs a daily drift check at 06:57 UTC that opens or comments
+# on a 'drift' issue and fails when live configuration differs, closing the
+# issue when it no longer does. State is in Cloudflare R2. Dependabot's pull
+# requests get the same secrets from the repository's Dependabot secrets, so its
+# provider updates are planned too.
 
 on:
   push:
@@ -28,56 +32,20 @@ on:
       - "MODULE.bazel"
       - "MODULE.bazel.lock"
       - ".github/workflows/posthog.yml"
+  schedule:
+    - cron: "57 6 * * *"
   workflow_dispatch:
 
 permissions:
   contents: read
-
-# Plans and applies queue separately. GitHub keeps only one waiting run per
-# group, replacing it with any newer one, so a shared group would cancel one
-# pull request's plan when another's queued.
-# - Pull requests: one plan each, and a new push cancels the old plan. Plans
-#   only read the state, so they take no lock (-lock=false): a cancelled plan
-#   can't leave it held, and plans never wait on an apply.
-# - Applies: one at a time and never cancelled, because an apply stopped
-#   half-way leaves the dashboard half-changed (and the state lock held). A
-#   waiting apply that's replaced loses nothing: the newer one applies a main
-#   that has its changes too.
-# An apply waits for the state lock (-lock-timeout) if someone holds it, for
-# example posthog/run.sh from termina, instead of failing on it.
-concurrency:
-  group: posthog-${{ github.event_name == 'pull_request' && format('plan-{0}', github.event.pull_request.number) || 'apply' }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  issues: write
 
 jobs:
   posthog:
-    # Pull requests from forks get no secrets, so there's nothing to plan with.
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-latest
-    env:
-      POSTHOG_API_KEY: ${{ secrets.POSTHOG_API_KEY }}
+    uses: benbirt/github-infra/.github/workflows/tofu.yml@70400b5a6876c703fda882ffee0b7a957b57c2fc # v1.2.0
+    with:
+      target: //posthog:posthog
+      check: //posthog:check_queries
+    secrets:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-    steps:
-      - uses: actions/checkout@v7
-      # The state bucket's S3 keys, derived from the Cloudflare token and
-      # masked in the log.
-      - name: R2 keys
-        run: |
-          keys=$(tools/r2-keys.sh)
-          while IFS= read -r line; do
-            echo "::add-mask::${line#*=}"
-            echo "$line" >> "$GITHUB_ENV"
-          done <<<"$keys"
-      - uses: bazel-contrib/setup-bazel@0.19.2
-        with:
-          bazelisk-cache: true
-          disk-cache: ${{ github.workflow }}
-          repository-cache: true
-      - name: Check the queries against PostHog
-        run: bazel run //posthog:check_queries
-      - name: Plan
-        if: github.event_name == 'pull_request'
-        run: bazel run //posthog:posthog.plan -- -lock=false -no-color
-      - name: Apply
-        if: github.event_name != 'pull_request'
-        run: bazel run //posthog:posthog.apply -- -lock-timeout=15m -auto-approve -no-color
+      POSTHOG_API_KEY: ${{ secrets.POSTHOG_API_KEY }}
