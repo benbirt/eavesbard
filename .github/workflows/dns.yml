@@ -38,7 +38,7 @@ permissions:
   issues: write
 
 jobs:
-  tofu:
+  dns:
     uses: benbirt/github-infra/.github/workflows/tofu.yml@70400b5a6876c703fda882ffee0b7a957b57c2fc # v1.2.0
     with:
       target: //dns:dns
