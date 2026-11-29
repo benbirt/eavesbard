@@ -14,7 +14,6 @@ on:
     branches: [main]
     paths:
       - "dns/**"
-      - "tools/r2-keys.sh"
       - "versions.tf"
       - ".terraform.lock.hcl"
       - "MODULE.bazel"
@@ -23,7 +22,6 @@ on:
   pull_request:
     paths:
       - "dns/**"
-      - "tools/r2-keys.sh"
       - "versions.tf"
       - ".terraform.lock.hcl"
       - "MODULE.bazel"
@@ -39,8 +37,9 @@ permissions:
 
 jobs:
   dns:
-    uses: benbirt/github-infra/.github/workflows/tofu.yml@70400b5a6876c703fda882ffee0b7a957b57c2fc # v1.2.0
+    uses: benbirt/github-infra/.github/workflows/tofu.yml@907d901377bc100ddd3e822b6ebdd2d1e8423acb # v2.0.0
     with:
       target: //dns:dns
+      r2_access_key_id: 85b3206dacf1d658816c59d0cfa2daa6
     secrets:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
