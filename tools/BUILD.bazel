@@ -1,4 +1,5 @@
 load("@aspect_rules_js//js:defs.bzl", "js_binary")
+load("@bazel_lib//lib:write_source_files.bzl", "write_source_files")
 load("@bazel_style//:defs.bzl", "style")
 
 js_binary(
@@ -20,3 +21,11 @@ js_binary(
 # attribute in .gitattributes. OpenTofu files are formatted with the tofu this
 # repository already has, from rules_tofu.
 style(terraform = "@rules_tofu//tofu")
+
+# Bazel cannot import a bazelrc from another module, so tools/shared.bazelrc
+# keeps a copy from benbirt/bazel-style for .bazelrc. //tools:bazelrc_test
+# fails while the copy is stale; bazel run //tools:bazelrc refreshes it.
+write_source_files(
+    name = "bazelrc",
+    files = {"shared.bazelrc": "@bazel_style//bazelrc:shared.bazelrc"},
+)
