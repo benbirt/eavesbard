@@ -1,6 +1,7 @@
-# Eavesbard's DNS records and eavesbard.app's redirect in Cloudflare, so they're
-# reviewed and changed here rather than in Cloudflare's dashboard. CI plans on
-# pull requests and applies on pushes to main (.github/workflows/dns.yml).
+# Eavesbard's DNS records, eavesbard.app's redirect and the audio R2 bucket in
+# Cloudflare, so they're reviewed and changed here rather than in Cloudflare's
+# dashboard. CI plans on pull requests and applies on pushes to main
+# (.github/workflows/dns.yml).
 #
 # Credentials come from the environment:
 #   CLOUDFLARE_API_TOKEN                       Eavesbard's Cloudflare token (DESIGN.md 8): DNS,
