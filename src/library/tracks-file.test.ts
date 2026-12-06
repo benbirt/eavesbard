@@ -7,13 +7,11 @@ const track = {
   title: "Invented Track",
   description: "",
   genres: ["fantasy"],
-  hasMusic: false,
-  type: "ambience",
   tags: { civ: [], biome: ["forest"], mood: [], action: [] },
   keywords: [],
   file: "1_Invented_Track",
 };
-const valid = { generated: "2026-01-01T00:00:00.000Z", source: "https://example.com/", tracks: [track] };
+const valid = { generated: "2026-01-01T00:00:00.000Z", tracks: [track] };
 
 test("accepts a well-formed file", () => {
   assert.equal(parseTracksFile(valid), valid);

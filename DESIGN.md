@@ -76,7 +76,7 @@ The setting list is provisional. Against Tabletop Audio's tags (7.1), every sett
 
 - **Audio:** streamed directly from `https://sounds.tabletopaudio.com/<file>.mp3`, under the constraints in section 4. Nothing is mirrored.
 - **Metadata:** scraped from tabletopaudio.com, which exposes everything we need without logging in:
-  - the homepage HTML has one block per track, giving the numeric id (`song_318`), title, description, genre (as CSS classes such as `fantasy` or `scifi`), type (e.g. `ambience + music`) and the audio file stem (from the `saveAs('318_The_Gaping_Maw')` handler);
+  - the homepage HTML has one block per track, giving the numeric id (`song_318`), title, description, genre (as CSS classes such as `fantasy` or `scifi`) and the audio file stem (from the `saveAs('318_The_Gaping_Maw')` handler);
   - `bootstrap/js/tags_data.js` gives each track a curated four-facet tag set: `civ` (cities, interiors, ruins, temples, …), `biome` (forest, underground, swamp, …), `mood` (peaceful, tension, dramatic, epic, …) and `action` (explore, sneak, chase, skirmish, war, boss, …);
   - `bootstrap/js/dictionary_a.js` gives free-text search keywords per track (useful later for E9b).
 - On 2026-10-09 the site listed 529 tracks, 528 of them downloadable. The community mirror `rsek/tabletop-audio-tracks` stopped at 313 in May 2022 and was maintained by hand, so we don't use it.
@@ -107,7 +107,7 @@ The setting list is provisional. Against Tabletop Audio's tags (7.1), every sett
 
 **`data/tracks.json` entry**
 
-- `id` (Tabletop Audio's number), `title`, `description`, `genres` (the site's genre filters, such as `fantasy` or `scifi`), `hasMusic` (whether the site files it under its "music" filter) and `type` (e.g. `ambience + minimal music`);
+- `id` (Tabletop Audio's number), `title`, `description` and `genres` (the site's genre filters, such as `fantasy` or `scifi`);
 - `tags` with the four facets `civ`, `biome`, `mood` and `action`, plus `keywords`;
 - `file`, the stem used to build the audio URL (`https://sounds.tabletopaudio.com/<file>.mp3`).
 

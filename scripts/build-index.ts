@@ -119,7 +119,7 @@ async function main(): Promise<void> {
     console.log("No changes.");
     return;
   }
-  const file: TracksFile = { generated: new Date().toISOString(), source: SITE, tracks: result.tracks };
+  const file: TracksFile = { generated: new Date().toISOString(), tracks: result.tracks };
   parseTracksFile(file);
   writeFileSync(outPath, JSON.stringify(file, null, 2) + "\n");
   const before = previous?.tracks.length ?? 0;
