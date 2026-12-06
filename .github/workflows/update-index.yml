@@ -17,10 +17,10 @@ jobs:
     steps:
       # AUTOMATION_TOKEN pushes the branch and opens the pull request so that CI
       # runs on it; main requires the CI `test` check.
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           token: ${{ secrets.AUTOMATION_TOKEN }}
-      - uses: bazel-contrib/setup-bazel@0.19.2
+      - uses: bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab # 0.19.2
         with:
           bazelisk-cache: true
           disk-cache: ${{ github.workflow }}
