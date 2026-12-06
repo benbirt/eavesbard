@@ -34,7 +34,10 @@ tf_deploy(
         "dashboard.tf",
         "main.tf",
     ],
-    data = [":insights"],
+    data = [
+        ":insights",
+        "//config:cloudflare.json",
+    ],
     providers = ["@tf_providers//posthog/posthog"],
     deps = ["@posthog//dashboard"],
 )

@@ -14,6 +14,7 @@ on:
     branches: [main]
     paths:
       - "dns/**"
+      - "config/cloudflare.json"
       - "versions.tf"
       - ".terraform.lock.hcl"
       - "MODULE.bazel"
@@ -22,6 +23,7 @@ on:
   pull_request:
     paths:
       - "dns/**"
+      - "config/cloudflare.json"
       - "versions.tf"
       - ".terraform.lock.hcl"
       - "MODULE.bazel"

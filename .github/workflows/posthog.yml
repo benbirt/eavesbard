@@ -16,6 +16,7 @@ on:
     branches: [main]
     paths:
       - "posthog/**"
+      - "config/cloudflare.json"
       - "versions.tf"
       - ".terraform.lock.hcl"
       - "src/analytics-events.ts"
@@ -25,6 +26,7 @@ on:
   pull_request:
     paths:
       - "posthog/**"
+      - "config/cloudflare.json"
       - "versions.tf"
       - ".terraform.lock.hcl"
       - "src/analytics-events.ts"

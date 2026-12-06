@@ -7,20 +7,15 @@
 # app. Cloudflare creates the DNS record for an R2 custom domain itself, so
 # audio.eavesbard.com isn't in records.tf.
 
-locals {
-  # Not secret: it's in the state bucket's endpoint (main.tf).
-  account_id = "5154cc96c06ec81c712d8fd51a642c9c"
-}
-
 resource "cloudflare_r2_bucket" "audio" {
-  account_id = local.account_id
-  name       = "eavesbard-audio"
+  account_id = local.cloudflare.account_id
+  name       = local.cloudflare.audio_bucket
 }
 
 resource "cloudflare_r2_custom_domain" "audio" {
-  account_id  = local.account_id
+  account_id  = local.cloudflare.account_id
   bucket_name = cloudflare_r2_bucket.audio.name
-  domain      = "audio.eavesbard.com"
+  domain      = local.cloudflare.audio_host
   zone_id     = local.zone_ids["eavesbard.com"]
   enabled     = true
   min_tls     = "1.2"
@@ -28,7 +23,7 @@ resource "cloudflare_r2_custom_domain" "audio" {
 
 # localhost:8080 is the dev server (`bazel run //tools:serve`).
 resource "cloudflare_r2_bucket_cors" "audio" {
-  account_id  = local.account_id
+  account_id  = local.cloudflare.account_id
   bucket_name = cloudflare_r2_bucket.audio.name
 
   rules = [

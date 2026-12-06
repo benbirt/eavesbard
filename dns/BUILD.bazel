@@ -12,5 +12,6 @@ tf_deploy(
         "records.tf",
         "redirect.tf",
     ],
+    data = ["//config:cloudflare.json"],
     providers = ["@tf_providers//cloudflare/cloudflare"],
 )
