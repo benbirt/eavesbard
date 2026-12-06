@@ -13,10 +13,6 @@ export interface IndexedTrack {
   description: string;
   /** Genre filters from the site, e.g. "fantasy", "scifi" (excludes "music"). */
   genres: string[];
-  /** Whether the site files the track under its "music" filter. */
-  hasMusic: boolean;
-  /** As shown on the site, e.g. "ambience + music". Empty when not given. */
-  type: string;
   /** Curated tags from the site, one list per facet. */
   tags: Record<TagFacet, string[]>;
   /** Free-text search keywords from the site. Often empty. */
@@ -28,7 +24,6 @@ export interface IndexedTrack {
 export interface TracksFile {
   /** ISO 8601 time the content last changed. */
   generated: string;
-  source: string;
   tracks: IndexedTrack[];
 }
 
@@ -36,7 +31,6 @@ export interface TracksFile {
 export function parseTracksFile(data: unknown): TracksFile {
   const file = record(data, "tracks file");
   string(file["generated"], "generated");
-  string(file["source"], "source");
   if (!Array.isArray(file["tracks"])) throw new Error("tracks: expected an array");
   const ids = new Set<number>();
   file["tracks"].forEach((t, i) => {
@@ -45,9 +39,8 @@ export function parseTracksFile(data: unknown): TracksFile {
     if (!Number.isInteger(track["id"])) throw new Error(`${where}.id: expected an integer`);
     if (ids.has(track["id"] as number)) throw new Error(`${where}.id: duplicate id ${track["id"]}`);
     ids.add(track["id"] as number);
-    for (const key of ["title", "description", "type", "file"]) string(track[key], `${where}.${key}`);
+    for (const key of ["title", "description", "file"]) string(track[key], `${where}.${key}`);
     if (!track["title"] || !track["file"]) throw new Error(`${where}: title and file must not be empty`);
-    if (typeof track["hasMusic"] !== "boolean") throw new Error(`${where}.hasMusic: expected a boolean`);
     strings(track["genres"], `${where}.genres`);
     strings(track["keywords"], `${where}.keywords`);
     const tags = record(track["tags"], `${where}.tags`);

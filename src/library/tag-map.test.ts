@@ -9,8 +9,6 @@ function track(id: number, over: Partial<IndexedTrack> = {}): IndexedTrack {
     title: `Track ${id}`,
     description: "",
     genres: ["fantasy"],
-    hasMusic: false,
-    type: "ambience",
     tags: { civ: [], biome: [], mood: [], action: [], ...over.tags },
     keywords: [],
     file: `${id}_Track`,

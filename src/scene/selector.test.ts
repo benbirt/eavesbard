@@ -11,8 +11,6 @@ function entry(id: number, settings: Setting[], intensities: Intensity[]): Libra
       title: `T${id}`,
       description: "",
       genres: [],
-      hasMusic: false,
-      type: "",
       tags: { civ: [], biome: [], mood: [], action: [] },
       keywords: [],
       file: `${id}`,

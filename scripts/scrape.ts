@@ -11,8 +11,6 @@ export interface PageTrack {
   title: string;
   description: string;
   genres: string[];
-  hasMusic: boolean;
-  type: string;
   file: string;
 }
 
@@ -41,8 +39,6 @@ export function parseHomepage(html: string): PageTrack[] {
         /<span class="white flavor">([\s\S]*?)<\/span>\s*(?:<div class="buttons">|<\/div>)/.exec(tile)?.[1] ?? "",
       ),
       genres: classes.filter((c) => c !== "music"),
-      hasMusic: classes.includes("music"),
-      type: text(/<div class="track_title">[\s\S]*?<i[^>]*>([\s\S]*?)<\/i>/.exec(tile)?.[1] ?? ""),
       file,
     });
   }

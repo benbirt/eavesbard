@@ -10,8 +10,6 @@ function entry(id: number, title: string): LibraryTrack {
       title,
       description: "Water drips in the dark.",
       genres: ["fantasy"],
-      hasMusic: false,
-      type: "ambience",
       tags: { civ: [], biome: ["underground"], mood: ["mysterious"], action: [] },
       keywords: [],
       file: `${id}`,

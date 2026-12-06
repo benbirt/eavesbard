@@ -44,8 +44,6 @@ test("homepage tiles become tracks; tiles without a file are skipped", () => {
       title: "Haunted Mill",
       description: "Wheels turn.",
       genres: ["fantasy", "horror"],
-      hasMusic: true,
-      type: "ambience + music",
       file: "3_Haunted_Mill",
     },
     {
@@ -53,8 +51,6 @@ test("homepage tiles become tracks; tiles without a file are skipped", () => {
       title: "Orbital Dock & Bay",
       description: "Clanking hulls.",
       genres: ["scifi"],
-      hasMusic: false,
-      type: "ambience",
       file: "2_Orbital_Dock",
     },
   ]);
@@ -124,8 +120,6 @@ test("tracks whose audio file the host refuses are found; other failures count a
     title: `T${id}`,
     description: "",
     genres: [],
-    hasMusic: false,
-    type: "",
     tags: { civ: [], biome: [], mood: [], action: [] },
     keywords: [],
     file: `${id}_T`,
