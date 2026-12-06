@@ -1,5 +1,5 @@
 {
-  "generated": "2026-11-16T15:59:31.380Z",
+  "generated": "2026-12-06T19:37:52.180Z",
   "tracks": [
     {
       "id": 1,
@@ -605,39 +605,6 @@
       ]
     },
     {
-      "id": 21,
-      "title": "Derelict Freighter",
-      "description": "The listing hulk of a derelict space craft makes a tempting salvage target. But what happened to her crew? Something is not quite right here.",
-      "genres": [
-        "scifi",
-        "horror"
-      ],
-      "file": "21_Derelict_Freighter",
-      "tags": {
-        "civ": [
-          "transit"
-        ],
-        "biome": [
-          "planar"
-        ],
-        "mood": [
-          "mysterious"
-        ],
-        "action": [
-          "investigate"
-        ]
-      },
-      "keywords": [
-        "spaceship",
-        "salvage",
-        "space opera",
-        "reavers",
-        "Level 7",
-        "Theseus",
-        "Legendary Encounters"
-      ]
-    },
-    {
       "id": 22,
       "title": "True West",
       "description": "Sometimes having a price on your head isn't enough to keep you out of town. As long as there's whisky, cards, and the possibility of a payday.",
@@ -699,32 +666,6 @@
         "hearth",
         "food",
         "drink"
-      ]
-    },
-    {
-      "id": 24,
-      "title": "Forbidden Galaxy!",
-      "description": "Hurtle through the cosmos! Explore unknown worlds! Face fearsome foes from beyond! Set ray-guns to ADVENTURE!",
-      "genres": [
-        "scifi"
-      ],
-      "file": "24_Forbidden_Galaxy",
-      "tags": {
-        "civ": [],
-        "biome": [
-          "planar"
-        ],
-        "mood": [
-          "mysterious"
-        ],
-        "action": []
-      },
-      "keywords": [
-        "space",
-        "weapons",
-        "vintage",
-        "planet",
-        "Alien Frontiers"
       ]
     },
     {
@@ -4158,6 +4099,38 @@
       ]
     },
     {
+      "id": 135,
+      "title": "Dark Matter",
+      "description": "The sound of the cosmos, or an alternate dimension. Infinite and majestic.",
+      "genres": [
+        "scifi",
+        "fantasy",
+        "horror"
+      ],
+      "file": "135_Dark_Matter",
+      "tags": {
+        "civ": [],
+        "biome": [
+          "planar"
+        ],
+        "mood": [
+          "peaceful",
+          "mysterious"
+        ],
+        "action": []
+      },
+      "keywords": [
+        "infinity",
+        "cosmos",
+        "universe",
+        "celestial",
+        "cyberpunk",
+        "planets",
+        "computers",
+        "abstract"
+      ]
+    },
+    {
       "id": 136,
       "title": "Temple of Helm",
       "description": "May Helm protect you and absolve you of your curses and afflictions.",
@@ -7526,39 +7499,6 @@
         "brain",
         "elder brain",
         "action"
-      ]
-    },
-    {
-      "id": 239,
-      "title": "Nordic Noir",
-      "description": "Bleak landscapes, dark themes and powerful stories. A Scandinavian procedural.",
-      "genres": [
-        "modern"
-      ],
-      "file": "239_Nordic_Noir",
-      "tags": {
-        "civ": [
-          "roads",
-          "cities"
-        ],
-        "biome": [],
-        "mood": [
-          "somber"
-        ],
-        "action": [
-          "investigate",
-          "sneak"
-        ]
-      },
-      "keywords": [
-        "police",
-        "drama",
-        "television",
-        "tv",
-        "intrigue",
-        "investigation",
-        "detective",
-        "Scandinavian"
       ]
     },
     {
@@ -17413,6 +17353,99 @@
         "horses",
         "carriages",
         "crowds"
+      ]
+    },
+    {
+      "id": 534,
+      "title": "Apothecary",
+      "description": "Fine potions, brewed fresh. No refunds.",
+      "genres": [
+        "fantasy",
+        "historical"
+      ],
+      "file": "534_Apothecary",
+      "tags": {
+        "civ": [
+          "public"
+        ],
+        "biome": [],
+        "mood": [
+          "peaceful"
+        ],
+        "action": [
+          "ritual",
+          "explore"
+        ]
+      },
+      "keywords": [
+        "potions",
+        "shop",
+        "magic",
+        "alchemist",
+        "herbalist",
+        "medicine"
+      ]
+    },
+    {
+      "id": 535,
+      "title": "Ghost in the Machine",
+      "description": "Consciousness, emergent.",
+      "genres": [
+        "fantasy",
+        "scifi"
+      ],
+      "file": "535_Ghost_in_the_Machine",
+      "tags": {
+        "civ": [],
+        "biome": [
+          "planar"
+        ],
+        "mood": [
+          "reflective"
+        ],
+        "action": []
+      },
+      "keywords": [
+        "computer",
+        "mainframe",
+        "artificial",
+        "Tron",
+        "cyberpunk",
+        "motherboard",
+        "circuits",
+        "intelligence"
+      ]
+    },
+    {
+      "id": 536,
+      "title": "Battle Cleric",
+      "description": "A few well-chosen prayers can turn an army deadly.",
+      "genres": [
+        "fantasy"
+      ],
+      "file": "536_Battle_Cleric",
+      "tags": {
+        "civ": [],
+        "biome": [
+          "mountains"
+        ],
+        "mood": [
+          "epic"
+        ],
+        "action": [
+          "war",
+          "boss"
+        ]
+      },
+      "keywords": [
+        "priest",
+        "army",
+        "war",
+        "action",
+        "battle",
+        "skirmish",
+        "magic",
+        "chants"
       ]
     }
   ]
