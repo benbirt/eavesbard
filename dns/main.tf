@@ -1,6 +1,7 @@
-# Eavesbard's DNS records and eavesbard.app's redirect in Cloudflare, so they're
-# reviewed and changed here rather than in Cloudflare's dashboard. CI plans on
-# pull requests and applies on pushes to main (.github/workflows/dns.yml).
+# Eavesbard's DNS records, eavesbard.app's redirect and the audio R2 bucket in
+# Cloudflare, so they're reviewed and changed here rather than in Cloudflare's
+# dashboard. CI plans on pull requests and applies on pushes to main
+# (.github/workflows/dns.yml).
 #
 # Credentials come from the environment:
 #   CLOUDFLARE_API_TOKEN                       Eavesbard's Cloudflare token (DESIGN.md 8): DNS,
@@ -8,6 +9,12 @@
 #   AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY   the state bucket's S3 keys: that token's ID
 #                                              and its SHA-256
 # Locally (on termina, with the keys in KDE Wallet): dns/run.sh plan
+
+# Shared Cloudflare values (config/BUILD.bazel). OpenTofu evaluates this local
+# early enough for the backend below to use it.
+locals {
+  cloudflare = jsondecode(file("${path.module}/../config/cloudflare.json"))
+}
 
 terraform {
   required_providers {
@@ -23,7 +30,7 @@ terraform {
     bucket                      = "eavesbard-tofu-state"
     key                         = "dns/terraform.tfstate"
     region                      = "auto"
-    endpoints                   = { s3 = "https://5154cc96c06ec81c712d8fd51a642c9c.eu.r2.cloudflarestorage.com" }
+    endpoints                   = { s3 = "https://${local.cloudflare.account_id}.eu.r2.cloudflarestorage.com" }
     use_lockfile                = true
     use_path_style              = true
     skip_credentials_validation = true

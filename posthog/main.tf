@@ -8,6 +8,12 @@
 #                                              CLOUDFLARE_API_TOKEN and its SHA-256
 # Locally (on termina, with the keys in KDE Wallet): posthog/run.sh plan
 
+# Shared Cloudflare values (config/BUILD.bazel). OpenTofu evaluates this local
+# early enough for the backend below to use it.
+locals {
+  cloudflare = jsondecode(file("${path.module}/../config/cloudflare.json"))
+}
+
 terraform {
   required_providers {
     posthog = {
@@ -24,7 +30,7 @@ terraform {
     bucket                      = "eavesbard-tofu-state"
     key                         = "posthog/terraform.tfstate"
     region                      = "auto"
-    endpoints                   = { s3 = "https://5154cc96c06ec81c712d8fd51a642c9c.eu.r2.cloudflarestorage.com" }
+    endpoints                   = { s3 = "https://${local.cloudflare.account_id}.eu.r2.cloudflarestorage.com" }
     use_lockfile                = true
     use_path_style              = true
     skip_credentials_validation = true
