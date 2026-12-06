@@ -3,13 +3,15 @@ import { test } from "node:test";
 import {
   buildTracks,
   checkResult,
-  findMissingFiles,
+  copyAction,
   parseHomepage,
   parseKeywords,
   parseTags,
   readObjectLiteral,
+  sameFile,
   text,
   type BuildResult,
+  type RemoteFile,
 } from "./scrape.js";
 
 // Invented tiles in the shape of the homepage's markup.
@@ -114,31 +116,27 @@ test("checks reject suspicious scrapes", () => {
   assert.match(checkResult(duplicate, 0, limits).join(), /used by more than one track/);
 });
 
-test("tracks whose audio file the host refuses are found; other failures count as present", async () => {
-  const track = (id: number) => ({
-    id,
-    title: `T${id}`,
-    description: "",
-    genres: [],
-    tags: { civ: [], biome: [], mood: [], action: [] },
-    keywords: [],
-    file: `${id}_T`,
-  });
-  const statuses: Record<number, number | Error> = {
-    1: 200,
-    2: 403,
-    3: 404,
-    4: 500,
-    5: new Error("network down"),
-    6: 403,
-  };
-  const missing = await findMissingFiles([1, 2, 3, 4, 5, 6].map(track), async (t) => {
-    const s = statuses[t.id]!;
-    if (s instanceof Error) throw s;
-    return s;
-  });
-  assert.deepEqual(
-    missing.map((t) => t.id),
-    [2, 3, 6],
-  );
+test("files are compared by MD5 ETag, or by length when either ETag isn't one", () => {
+  const md5 = "59a4b97357759730d85e1f8d26386228";
+  const file = (etag: string, length: number): RemoteFile => ({ status: 200, etag, length });
+  assert.equal(sameFile(file(md5, 10), file(md5, 99)), true);
+  assert.equal(sameFile(file(md5, 10), file(md5.replace("5", "6"), 10)), false);
+  assert.equal(sameFile(file(`${md5}-3`, 10), file(md5, 10)), true);
+  assert.equal(sameFile(file("", 10), file(md5, 11)), false);
+  assert.equal(sameFile(file("", -1), file("", -1)), false);
+});
+
+test("a track is copied when our file is absent or differs, and missing when neither host has it", () => {
+  const ok = (etag: string): RemoteFile => ({ status: 200, etag, length: 10 });
+  const a = "59a4b97357759730d85e1f8d26386228";
+  const b = "00a4b97357759730d85e1f8d26386228";
+  const refused: RemoteFile = { status: 403, etag: "", length: -1 };
+  const failed: RemoteFile = { status: 0, etag: "", length: -1 };
+  assert.equal(copyAction(ok(a), ok(a)), "keep");
+  assert.equal(copyAction(ok(a), ok(b)), "copy");
+  assert.equal(copyAction(ok(a), { ...refused, status: 404 }), "copy");
+  assert.equal(copyAction(refused, ok(a)), "keep");
+  assert.equal(copyAction(failed, ok(a)), "keep");
+  assert.equal(copyAction(refused, { ...refused, status: 404 }), "missing");
+  assert.equal(copyAction(failed, failed), "missing");
 });

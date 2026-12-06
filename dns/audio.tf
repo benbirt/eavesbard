@@ -2,9 +2,8 @@
 # ten-minute ambiences (CC BY-NC-ND 4.0), served at audio.eavesbard.com.
 # Tabletop Audio's host (sounds.tabletopaudio.com) refuses requests not in
 # Cloudflare's cache unless Referer is tabletopaudio.com, so a track played
-# from eavesbard.com only works while it happens to be cached. The bucket is
-# empty and unused for now. A later change copies the tracks and switches the
-# app. Cloudflare creates the DNS record for an R2 custom domain itself, so
+# from eavesbard.com only works while it happens to be cached. Cloudflare
+# creates the DNS record for an R2 custom domain itself, so
 # audio.eavesbard.com isn't in records.tf.
 
 resource "cloudflare_r2_bucket" "audio" {
