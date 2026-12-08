@@ -39,7 +39,7 @@ permissions:
 
 jobs:
   dns:
-    uses: benbirt/github-infra/.github/workflows/tofu.yml@3bb253c052bc4a8b582a279b43329feeca0923fe # v2.1.0
+    uses: benbirt/github-infra/.github/workflows/tofu.yml@f0ef2a0621f2092a4b5500721c6a2115583748c6 # v2.1.1
     with:
       target: //dns:dns
       r2_access_key_id: 85b3206dacf1d658816c59d0cfa2daa6
