@@ -25,6 +25,7 @@ ts_lib(
         "//:node_modules/@preact/signals",
         "//:node_modules/posthog-js",
         "//:node_modules/preact",
+        "//config:cloudflare",
         "//config:pricing",
         "//config:tag_map",
         "//data:tracks",

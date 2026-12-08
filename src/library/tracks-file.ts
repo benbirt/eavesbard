@@ -17,7 +17,7 @@ export interface IndexedTrack {
   tags: Record<TagFacet, string[]>;
   /** Free-text search keywords from the site. Often empty. */
   keywords: string[];
-  /** File stem on the audio host: https://sounds.tabletopaudio.com/<file>.mp3 */
+  /** File stem on the audio host: https://audio.eavesbard.com/<file>.mp3 */
   file: string;
 }
 

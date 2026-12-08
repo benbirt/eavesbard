@@ -1,25 +1,31 @@
-// Generates data/tracks.json from tabletopaudio.com.
+// Generates data/tracks.json from tabletopaudio.com and syncs audio to R2.
 //
-//   bazel run //scripts:build_index                       # fetch and write data/tracks.json
-//   bazel run //scripts:build_index -- --from <dir>       # use saved index.html, tags_data.js, dictionary_a.js
+//   bazel run //scripts:build_index                       # fetch, sync audio, write data/tracks.json
+//   bazel run //scripts:build_index -- --from <dir>       # use saved index.html, tags_data.js, dictionary_a.js (no audio sync)
 //
-// When fetching, tracks whose audio file the host refuses (a few return 403)
-// are left out, after a HEAD request for each file.
+// When fetching, checks each track on both hosts and copies any file our bucket
+// lacks or whose source copy changed. CLOUDFLARE_API_TOKEN is required only
+// when a file needs copying. Tracks we have no copy of are left out.
 //
 // Exits non-zero, leaving the index untouched, if the scrape looks wrong.
 
+import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseTracksFile, type IndexedTrack, type TracksFile } from "../src/library/tracks-file.js";
+import cloudflare from "../config/cloudflare.json" with { type: "json" };
 import { audioUrl } from "../src/tracks.js";
 import {
   buildTracks,
   checkResult,
-  findMissingFiles,
+  copyAction,
+  eachTrack,
   MAX_MISSING_FILES,
   parseHomepage,
   parseKeywords,
   parseTags,
+  sameFile,
+  type RemoteFile,
 } from "./scrape.js";
 
 const SITE = "https://tabletopaudio.com/";
@@ -71,6 +77,50 @@ function sameTracks(a: IndexedTrack[], b: IndexedTrack[]): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
+// Tabletop Audio's audio host. Uncached requests return 403 unless Referer is SITE.
+const SOURCE_AUDIO = "https://sounds.tabletopaudio.com";
+
+const BUCKET = cloudflare.audio_bucket;
+
+async function head(url: string, headers: Record<string, string> = {}): Promise<RemoteFile> {
+  try {
+    const response = await fetch(url, { method: "HEAD", headers: { "User-Agent": USER_AGENT, ...headers } });
+    return {
+      status: response.status,
+      etag: (response.headers.get("etag") ?? "").replace(/^W\//, "").replaceAll('"', ""),
+      length: Number(response.headers.get("content-length") ?? -1),
+    };
+  } catch {
+    return { status: 0, etag: "", length: -1 };
+  }
+}
+
+/**
+ * Downloads a track from Tabletop Audio, checks it matches the source
+ * byte-for-byte, and uploads it to our R2 bucket through Cloudflare's API.
+ */
+async function copy(file: string, source: RemoteFile, token: string): Promise<void> {
+  const name = `${encodeURIComponent(file)}.mp3`;
+  const response = await fetch(`${SOURCE_AUDIO}/${name}`, { headers: { "User-Agent": USER_AGENT, Referer: SITE } });
+  if (!response.ok) throw new Error(`GET ${name}: HTTP ${response.status}`);
+  const body = Buffer.from(await response.arrayBuffer());
+  const got: RemoteFile = { status: 200, etag: createHash("md5").update(body).digest("hex"), length: body.length };
+  if (!sameFile(source, got)) throw new Error(`${name}: the download doesn't match the host's ETag or length`);
+  const put = await fetch(
+    `https://api.cloudflare.com/client/v4/accounts/${cloudflare.account_id}/r2/buckets/${BUCKET}/objects/${name}`,
+    {
+      method: "PUT",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "audio/mpeg",
+        "Cache-Control": "public, max-age=31536000",
+      },
+      body,
+    },
+  );
+  if (!put.ok) throw new Error(`PUT ${name}: HTTP ${put.status} ${await put.text()}`);
+}
+
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
   const fromIndex = args.indexOf("--from");
@@ -86,13 +136,34 @@ async function main(): Promise<void> {
   );
   const previous = readPrevious(outPath);
 
-  // Leave out tracks whose audio file the host doesn't have (not when working from saved files).
+  // Sync audio to our bucket before writing the index, so every indexed track
+  // has a copy on our host. Skipped for `--from <dir>`.
   const problems: string[] = [];
   if (fromIndex < 0) {
-    const missing = await findMissingFiles(result.tracks, async (t) => {
-      const response = await fetch(audioUrl(t.file), { method: "HEAD", headers: { "User-Agent": USER_AGENT } });
-      return response.status;
+    const token = process.env["CLOUDFLARE_API_TOKEN"];
+    const missing: IndexedTrack[] = [];
+    const copied: IndexedTrack[] = [];
+    await eachTrack(result.tracks, async (t) => {
+      const [source, own] = await Promise.all([
+        head(`${SOURCE_AUDIO}/${encodeURIComponent(t.file)}.mp3`, { Referer: SITE }),
+        head(audioUrl(t.file)),
+      ]);
+      const action = copyAction(source, own);
+      if (action === "missing") missing.push(t);
+      if (action !== "copy") return;
+      if (!token) throw new Error(`${t.file} needs copying to ${BUCKET}: set CLOUDFLARE_API_TOKEN`);
+      try {
+        await copy(t.file, source, token);
+        copied.push(t);
+        console.log(`Copied ${t.file}.`);
+      } catch (err) {
+        // A failed copy does not stop the run. Drop the track only if we have no copy yet.
+        console.error(err instanceof Error ? err.message : err);
+        if (own.status !== 200) missing.push(t);
+      }
     });
+    missing.sort((a, b) => a.id - b.id);
+    if (copied.length > 0) console.log(`Copied ${copied.length} audio files to ${BUCKET}.`);
     if (missing.length > MAX_MISSING_FILES) {
       problems.push(
         `${missing.length} audio files are missing (expected at most ${MAX_MISSING_FILES}): is the audio host down?`,

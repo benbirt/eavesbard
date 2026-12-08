@@ -93,7 +93,6 @@ export class CastAdapter implements PlaybackAdapter {
     const session = cast.framework.CastContext.getInstance().getCurrentSession();
     if (!session) throw new Error("No Cast session: use the Cast button first");
 
-    // The audio host sends the non-standard audio/mp3, so state the type.
     const media = new chrome.cast.media.MediaInfo(url, "audio/mpeg");
     media.contentUrl = url;
     media.streamType = chrome.cast.media.StreamType.BUFFERED;

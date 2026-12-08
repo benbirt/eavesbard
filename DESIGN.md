@@ -4,7 +4,7 @@ _Working title. Status: draft, pre-implementation._
 
 ## 1. Summary
 
-A static web app that listens to a tabletop RPG session, works out what kind of scene the party is in, and plays suitable ambient music and soundscapes without anyone touching it. Speech-to-text runs entirely in the browser. Only short transcript windows leave the machine, sent to a small, cheap language model that returns a scene label. Playback uses the Tabletop Audio ambience library, streamed directly from Tabletop Audio's own audio host, and is output either to a Chromecast or to local speakers. Track metadata is scraped from tabletopaudio.com by a scheduled job into a generated index committed to this repo, and bundled into the app at build time.
+A static web app that listens to a tabletop RPG session, works out what kind of scene the party is in, and plays suitable ambient music and soundscapes without anyone touching it. Speech-to-text runs entirely in the browser. Only short transcript windows leave the machine, sent to a small, cheap language model that returns a scene label. Playback uses unmodified copies of the Tabletop Audio ambience library, served from Eavesbard's own Cloudflare R2 bucket, and is output either to a Chromecast or to local speakers. Track metadata is scraped from tabletopaudio.com by a scheduled job into a generated index committed to this repo, and bundled into the app at build time; the same job copies new or changed audio files to the bucket.
 
 ## 2. Goals
 
@@ -32,12 +32,12 @@ A static web app that listens to a tabletop RPG session, works out what kind of 
 - **HTTPS:** the Cast SDK requires a secure origin. GitHub Pages provides HTTPS by default, and localhost is fine for development.
 - **API key:** the user pastes their own Anthropic API key into the settings screen. It is stored in localStorage and never committed to the repo.
 - **Direct browser calls:** the Anthropic API is called directly from the browser through the official TypeScript SDK (`@anthropic-ai/sdk` with `dangerouslyAllowBrowser: true`, which sends the `anthropic-dangerous-direct-browser-access: true` header).
-- **Licence:** Tabletop Audio's ten-minute ambiences are licensed CC BY-NC-ND 4.0. Our use is non-commercial and plays the files unmodified (fading volume during playback is not a derivative work). Attribution must be visible in the UI.
-- **Audio host:** tracks are served from `https://sounds.tabletopaudio.com/<file>.mp3` (S3 behind Cloudflare). Observed on 2026-10-09:
-  - Requests with no `Origin` header succeed (206, `audio/mp3`, range requests supported), whatever the `Referer` or user agent.
-  - Requests carrying any `Origin` other than `https://tabletopaudio.com` get 403 AccessDenied. CORS is only granted to tabletopaudio.com itself.
-  - So the app must never request audio in CORS mode: no `fetch()`, and no `crossOrigin` attribute on audio elements. A plain `<audio src>` sends no `Origin` and works. Anything needing CORS-readable audio (Web Audio routing, preloading via fetch, checking files exist) is off the table.
-- **Courtesy:** streaming from their host puts the bandwidth on Tabletop Audio. Usage is light (one ten-minute file per ten minutes per table), but we should tell them what we're doing, and move to self-hosting if they object.
+- **Licence:** Tabletop Audio's ten-minute ambiences are licensed CC BY-NC-ND 4.0, which permits copying and redistributing them unmodified, non-commercially, with attribution. Our copies are byte-for-byte unmodified (fading volume during playback is not a derivative work). Attribution must be visible in the UI.
+- **Audio host:** tracks are served from Eavesbard's own Cloudflare R2 bucket (`eavesbard-audio`, `dns/audio.tf`) at `https://audio.eavesbard.com/<file>.mp3`. `src/tracks.ts` builds the URL from `config/cloudflare.json`.
+  - Tabletop Audio's host (`sounds.tabletopaudio.com`, S3 behind Cloudflare) refuses a request that misses Cloudflare's cache unless its `Referer` is `https://tabletopaudio.com/`, returning 403 AccessDenied for no `Referer`, `https://eavesbard.com/` or any other (verified 2026-12-06). Responses are cached for a year and served from cache whatever the `Referer`, so direct playback from eavesbard.com works only while a track happens to be cached where the listener connects.
+  - As of 2026-12-06 the bucket holds 536 files (7.73 GB), within R2's 10 GB free tier, matching the 536 tracks in the index.
+  - `audio.eavesbard.com` allows CORS (`GET` and `HEAD`, `Range`) for `https://eavesbard.com` and `http://localhost:8080` (`dns/audio.tf`). The app still plays through plain `<audio src>` elements without `crossOrigin` and does not use CORS. The rule against CORS-mode audio came from Tabletop Audio's host; whether to lift it is undecided.
+- **Courtesy:** listeners stream from `audio.eavesbard.com`, putting no playback bandwidth on Tabletop Audio. The weekly index job downloads each track once (again only if the source changes) and keeps its requests light (7.1).
 - **Metadata source:** tabletopaudio.com's pages and data scripts send no CORS headers, so the browser can't read them. Metadata must be scraped outside the browser (see 7.1).
 
 ## 5. Architecture
@@ -74,7 +74,7 @@ The setting list is provisional. Against Tabletop Audio's tags (7.1), every sett
 
 **Sources**
 
-- **Audio:** streamed directly from `https://sounds.tabletopaudio.com/<file>.mp3`, under the constraints in section 4. Nothing is mirrored.
+- **Audio:** copied unmodified from `https://sounds.tabletopaudio.com/<file>.mp3` into Eavesbard's R2 bucket and served from `https://audio.eavesbard.com/<file>.mp3` (section 4).
 - **Metadata:** scraped from tabletopaudio.com, which exposes everything we need without logging in:
   - the homepage HTML has one block per track, giving the numeric id (`song_318`), title, description, genre (as CSS classes such as `fantasy` or `scifi`) and the audio file stem (from the `saveAs('318_The_Gaping_Maw')` handler);
   - `bootstrap/js/tags_data.js` gives each track a curated four-facet tag set: `civ` (cities, interiors, ruins, temples, …), `biome` (forest, underground, swamp, …), `mood` (peaceful, tension, dramatic, epic, …) and `action` (explore, sneak, chase, skirmish, war, boss, …);
@@ -89,11 +89,16 @@ The setting list is provisional. Against Tabletop Audio's tags (7.1), every sett
 
 **Generated index**
 
-- The generator, `scripts/build-index.ts`, scrapes the sources above and writes `data/tracks.json`. It contains no audio. The file is committed, so changes show up as reviewable diffs.
-- A scheduled GitHub Actions job (weekly) runs the generator. If the output changes, it opens a pull request rather than pushing to the default branch, so the index only moves when we merge.
-- The generator identifies itself with an honest user agent naming the project, and makes only a handful of requests per run.
+- The generator, `scripts/build-index.ts` (`bazel run //scripts:build_index`), scrapes the sources above, syncs audio files to our R2 bucket and writes `data/tracks.json`. The JSON file contains no audio and is committed, so changes show up as reviewable diffs.
+- A scheduled GitHub Actions job (`.github/workflows/update-index.yml`, weekly) runs the generator with the repository secret `CLOUDFLARE_API_TOKEN` (the same token the DNS workflow uses, section 8). If the output changes, it opens a pull request rather than pushing to the default branch, so the index only moves when we merge.
+- The generator identifies itself with an honest user agent naming the project. For each track on the homepage, it sends HEAD requests to `sounds.tabletopaudio.com` (with `Referer: https://tabletopaudio.com/`) and `audio.eavesbard.com`, two tracks at a time (`eachTrack`) to keep load light, and decides with `copyAction` in `scripts/scrape.ts`:
+  - **keep** if our bucket has the file and it matches the source, or if the source cannot be reached (`sameFile` compares MD5 ETags when both are MD5s — R2's ETag for these uploads is the MD5 — and falls back to length);
+  - **copy** if our file is absent or differs from the source: download with that `Referer`, verify the download's MD5 against the source's ETag (or its length if not an MD5), and upload through Cloudflare's API (`Content-Type: audio/mpeg`, `Cache-Control: public, max-age=31536000`);
+  - **missing** if neither host has it, leaving the track out of the index.
+- A failed copy is logged and does not stop the run; the track is left out only if we have no copy. A track enters `data/tracks.json` only when our bucket has its file. Without `CLOUDFLARE_API_TOKEN`, the script fails only if a file needs copying; `--from <dir>` reads saved pages and skips copying.
 - If nothing has changed, the generator leaves the file untouched, including its `generated` time, so unchanged weeks produce no pull request.
 - The generator fails, rather than writing the file, if:
+  - more than 20 tracks (`MAX_MISSING_FILES`) have no audio file;
   - the page yields fewer than 100 tracks (the page structure has probably changed);
   - more than 5% of tracks have no entry in `tags_data.js` (`dictionary_a.js` is optional per track);
   - the track count falls by more than 10% compared with the current `data/tracks.json`;
@@ -109,7 +114,7 @@ The setting list is provisional. Against Tabletop Audio's tags (7.1), every sett
 
 - `id` (Tabletop Audio's number), `title`, `description` and `genres` (the site's genre filters, such as `fantasy` or `scifi`);
 - `tags` with the four facets `civ`, `biome`, `mood` and `action`, plus `keywords`;
-- `file`, the stem used to build the audio URL (`https://sounds.tabletopaudio.com/<file>.mp3`).
+- `file`, the stem used to build the audio URL (`https://audio.eavesbard.com/<file>.mp3`, from `config/cloudflare.json`).
 
 The file also records when it was generated. Filenames are kept exactly as the site gives them; they are not always derivable from the title (e.g. `4_Solemn_Vow-a`).
 
@@ -121,7 +126,7 @@ The file also records when it was generated. Filenames are kept exactly as the s
   - the original tags;
   - the derived setting and intensity buckets;
   - the full audio URL.
-- The deploy pins the metadata only. Audio URLs point at Tabletop Audio's live files, which we can't pin; in practice they don't change once published.
+- The deploy pins the metadata only. Audio URLs point at our copies in R2, which are overwritten only when the weekly job finds a changed source file.
 
 **Mapping and reporting**
 
@@ -138,8 +143,8 @@ The file also records when it was generated. Filenames are kept exactly as the s
 
 **Failure handling**
 
-- If an audio file fails to load (the element's `error` event), log it, mark the track as bad for the session and pick another. The browser can't check files in advance, because that would need a CORS request.
-- Audio requests go to sounds.tabletopaudio.com without CORS, as described in section 4.
+- If an audio file fails to load (the element's `error` event), log it, mark the track as bad for the session and pick another.
+- Audio requests go to `audio.eavesbard.com` without CORS (section 4).
 
 ### 7.2 Speech-to-text
 
@@ -147,7 +152,7 @@ The file also records when it was generated. Filenames are kept exactly as the s
 - **Capture:** `getUserMedia` into an `AudioContext` running at 16 kHz (Chrome resamples), with an AudioWorklet (`src/audio/capture-worklet.ts`) posting 512-sample (32 ms) frames to the worker.
 - **Models:** Whisper `tiny.en`, `base.en` or `small.en` from `onnx-community`, with a full-precision encoder and 4-bit decoder (one-off downloads of about 120, 205 and 590 MB; cached by the browser afterwards). The default is `small.en`: in E11 it made about half Whisper base's word errors on clean speech, and far fewer with music playing, at a sixth of real time on an Apple M5. The chosen model starts downloading shortly after the page opens (and again when another is chosen), like the scene model, so a session doesn't wait for it; the listening chip and the start card show progress, then a "preparing" stage while WebGPU compiles shaders on a warm-up run.
 - **ONNX Runtime:** its WebAssembly build (27 MB) is served from our own site (`ort/`), not from transformers.js's default CDN.
-- **WebGPU only:** no WASM fallback. Multithreaded WASM needs COOP/COEP headers, which GitHub Pages can't set, and the service-worker workaround would force CORS onto audio requests, which the audio host refuses (section 4). If WebGPU isn't available, the app says so and doesn't listen.
+- **WebGPU only:** no WASM fallback. Multithreaded WASM needs COOP/COEP headers, which GitHub Pages can't set, and the service-worker workaround would require CORS-mode audio requests, which the app does not use (section 4). If WebGPU isn't available, the app says so and doesn't listen.
 - **Voice activity detection:** an in-browser VAD model (Silero, `onnx-community/silero-vad`, run through transformers.js so there's one ONNX Runtime) from the start. An energy threshold would trigger constantly once ambience is playing in the room.
 - **Segmenting:** `src/stt/segmenter.ts` turns per-frame speech probabilities into segments: speech starts at probability 0.5 and continues while above 0.35; 600 ms of silence ends a segment; segments under 250 ms of speech are dropped; segments are cut at 15 s; 300 ms of audio before speech is kept so first words aren't clipped. All are starting points for E5.
 - **Hallucination filter:** Whisper invents text from noise and music ("Thanks for watching", repeated phrases). `src/stt/hallucination.ts` drops segments that are empty, only annotations such as "[Music]", known hallucination phrases, or mostly one phrase repeated, so they never reach the transcript buffer. The page can show dropped lines, struck through, for tuning.
@@ -218,7 +223,7 @@ All parameters are configurable, and the defaults below are starting points to t
 
 - The bucket matching the current setting and intensity. **Empty buckets** fall back first to the same intensity in a nearby setting (`NEARBY` in `src/scene/selector.ts`: a tavern borrows from interiors and towns, not dungeons), keeping only tracks that belong nowhere further away (no temple that's also a dungeon); then to any nearby track, then any setting, then the same setting with any intensity.
 - **Hand-picked borrowing** (`borrow` in `config/tag-map.json`): a setting with no tracks of its own at an intensity can be given tracks by hand, used before borrowing. Tabletop Audio has no tavern fight, so `tavern/combat` plays Pit Fighter (an arena brawl, the closest thing to a bar brawl), not Colosseum or a castle siege. The data tests check each hand-picked track exists and fits its intensity.
-- **Missing files:** the weekly index update sends a HEAD request for every audio file and leaves out tracks the host refuses (403 or 404; four as of 2026-10-11: Alien Machine Shop, Goblin's Cave, Industrial Shipyard, Yuletide). Any other failure counts as present, and more than 20 missing stops the update, in case the host itself is down. A track that still fails to load in a session is skipped for the rest of it and another is picked.
+- **Missing files:** the weekly job leaves out tracks we have no copy of (7.1). A track that still fails to load in a session is skipped for the rest of it and another is picked.
 - **Recent repeats:** the last five tracks are avoided; in a pool of five or fewer, only the track just played.
 - **Intensity changes always switch track**, preferring tracks not also tagged with the intensity being left, so calm to combat sounds different, but only among the setting's own tracks: if they're all also tagged with the old intensity, they're used anyway rather than borrowing (Den of Iniquity, calm and tense, is the right music for a tense tavern; Candledeep, a library, and Cavern of Lost Souls, a haunted temple, were once borrowed instead). Only a setting with no tracks for the intensity borrows, preferring distinct tracks from nearby settings, then from any setting.
 - **Setting-only changes** keep the current track if it's also in the new bucket.
@@ -239,8 +244,8 @@ Both adapters implement one interface: play a track with a given fade duration, 
 **CastAdapter**
 
 - Uses the Google Cast Web Sender SDK (CAF) with the Default Media Receiver, so no receiver registration is needed.
-- Load requests set `contentType: 'audio/mpeg'` explicitly, because the audio host sends the non-standard `audio/mp3`.
-- The receiver fetches the audio itself. If it sends an `Origin` header (for example because it plays MP3 through Media Source Extensions rather than a plain media element), the host will refuse it with 403. E1 checks this before anything else is built.
+- Load requests set `contentType: 'audio/mpeg'`.
+- The receiver fetches the audio itself from `audio.eavesbard.com`. This has not been re-tested on a Cast device since switching hosts (E1).
 - **Transitions:** fade-and-swap. Ramp the receiver volume down, load the next track, then ramp back up to the user's chosen level. A true crossfade isn't possible with the Default Media Receiver.
 - **Volume caveat:** this changes the device volume. Remember the user's level and always restore it, including on errors.
 - The Cast session must be started by a user gesture on the Cast button, once per session.
@@ -250,7 +255,7 @@ Both adapters implement one interface: play a track with a given fade duration, 
 **LocalAdapter**
 
 - Uses two plain audio elements with no `crossOrigin` attribute, and crossfades by ramping each element's `volume` property in small steps.
-- Web Audio gain nodes would give smoother ramps, but routing an element through Web Audio needs a CORS-mode request, which the audio host refuses (section 4).
+- Web Audio gain nodes would give smoother ramps, but routing an element through Web Audio needs a CORS-mode request, which the app does not use (section 4).
 - Output goes to whatever the laptop is connected to: built-in speakers, Bluetooth or wired.
 
 ### 7.9 Timeline and session log
@@ -292,7 +297,7 @@ Designed for a GM mid-session, glancing at the screen from across the table: the
 
 To know roughly how many people use Eavesbard, and so how much traffic it sends to the audio hosts, it counts visits with PostHog (EU cloud, project 306168), with nothing stored in the browser and never anything said at the table.
 
-- **Events** (`src/analytics-events.ts`, the one list the PostHog configuration refers to): `$pageview` once the page has loaded; `downloads_allowed` when the user first agrees to downloads in a visit; `model_downloaded` (the model's repo) when a model first finishes downloading in this browser; `session_started` (automatic music on or off, scene engine, speech model, output); `session_ended` (whole minutes, tracks played, and whether Stop ended it or the page closed, the latter sent by beacon); and `track_started` (which audio host, by name, and output), one per track asked for. No transcript, scene, opening description or key. PostHog adds the usual browser details (browser, OS, screen and window size, language, time zone, the page URL and referrer).
+- **Events** (`src/analytics-events.ts`, the one list the PostHog configuration refers to): `$pageview` once the page has loaded; `downloads_allowed` when the user first agrees to downloads in a visit; `model_downloaded` (the model's repo) when a model first finishes downloading in this browser; `session_started` (automatic music on or off, scene engine, speech model, output); `session_ended` (whole minutes, tracks played, and whether Stop ended it or the page closed, the latter sent by beacon); and `track_started` (which audio host, by name — `audio.eavesbard.com` is reported as `tabletopaudio` — and output), one per track asked for. No transcript, scene, opening description or key. PostHog adds the usual browser details (browser, OS, screen and window size, language, time zone, the page URL and referrer).
 - **Cookieless:** `cookieless_mode: "always"` with the project's "Cookieless server hash mode" on. The SDK stores nothing in the browser and sends `$posthog_cookieless` as the distinct ID; PostHog's servers derive a daily visitor hash from the IP address, user agent and a salt they discard each day, so unique visitors are counted per day only (weekly and monthly figures overcount returning visitors). `person_profiles: "never"`, IP addresses anonymised in the project, and no GeoIP or bot enrichment in this mode. PostHog's SDK itself drops events from bot-like user agents, headless Chrome's included.
 - **Only what's sent explicitly:** autocapture, page leave, rage and dead clicks, heatmaps, web vitals, exceptions, session recording, surveys, product tours, conversations, web experiments and feature flags are all off, and `disable_external_dependency_loading` stops the SDK fetching scripts from PostHog.
 - **When it counts** (`mayCount`): only on eavesbard.com (not localhost, the experiments, or forks), not when replaying a transcript or driven by automation (`navigator.webdriver`), not when the browser sends Do Not Track or Global Privacy Control, and not when the user turns off "Count my visits" in Setup (stored as a setting, kept by Reset to defaults since it's a privacy choice).
@@ -315,14 +320,14 @@ To know roughly how many people use Eavesbard, and so how much traffic it sends 
 - **Tests:** Node's built-in test runner (`node:test`), each test file run as a Bazel `js_test`. Priorities are the state machine, track selector and tag mapping. The library loader should be tested against a fixture `tracks.json`, and the generator's parser against saved fixture pages.
 - **Targets:** `bazel test //...` type-checks, builds and tests everything; `//src:site` is the deployable site; `bazel run //tools:serve` serves it on localhost.
 - **CI and deployment:** one GitHub Actions workflow runs the tests on every push and pull request, and deploys `//src:site` to GitHub Pages from `main`. All asset paths are relative, so the site works under the `/eavesbard/` path without configuration.
-- **DNS as code** (`dns/`): Eavesbard's two zones, eavesbard.com and eavesbard.app, are on Cloudflare, and every DNS record in them is OpenTofu with the `cloudflare/cloudflare` provider, pinned in the root `versions.tf` and `.terraform.lock.hcl` with PostHog's (7.11). eavesbard.com's apex A and AAAA records and its `www` CNAME point at GitHub Pages, not proxied so GitHub issues the certificate, and a TXT record verifies the domain for GitHub Pages. eavesbard.app only redirects: its apex and `www` point at a documentation address (192.0.2.1), proxied, and a Single Redirect rule (`dns/redirect.tf`) sends every request to the same path on eavesbard.com with a 301, keeping the query string. Neither domain sends mail, which each says with SPF (`v=spf1 -all`) and DMARC (`p=reject`) records. State is in the same R2 bucket under its own key. The DNS workflow (`.github/workflows/dns.yml`, calling `benbirt/github-infra`'s `tofu.yml`) plans on pull requests without locking state, applies on pushes and manual runs on main, and checks daily for drift (opening or commenting on a `drift` issue and failing when live configuration differs, closing the issue when it no longer does). `dns/run.sh plan` does the same from termina, and `dns/run.sh records` lists both zones' records and redirect rules with their IDs. Records or rules changed in Cloudflare's dashboard are undone by the next apply.
+- **DNS as code** (`dns/`): Eavesbard's two zones, eavesbard.com and eavesbard.app, are on Cloudflare, and every DNS record in them is OpenTofu with the `cloudflare/cloudflare` provider, pinned in the root `versions.tf` and `.terraform.lock.hcl` with PostHog's (7.11). eavesbard.com's apex A and AAAA records and its `www` CNAME point at GitHub Pages, not proxied so GitHub issues the certificate, and a TXT record verifies the domain for GitHub Pages. eavesbard.app only redirects: its apex and `www` point at a documentation address (192.0.2.1), proxied, and a Single Redirect rule (`dns/redirect.tf`) sends every request to the same path on eavesbard.com with a 301, keeping the query string. Neither domain sends mail, which each says with SPF (`v=spf1 -all`) and DMARC (`p=reject`) records. State is in the same R2 bucket under its own key. The DNS workflow (`.github/workflows/dns.yml`, calling `benbirt/github-infra`'s `tofu.yml`) plans on pull requests without locking state, applies on pushes and manual runs on main, and checks daily for drift (opening or commenting on a `drift` issue and failing when live configuration differs, closing the issue when it no longer does). `dns/run.sh plan` does the same from termina, and `dns/run.sh records` lists both zones' records and redirect rules with their IDs. Records or rules changed in Cloudflare's dashboard are undone by the next apply. `dns/audio.tf` also declares the `eavesbard-audio` R2 bucket, its `audio.eavesbard.com` custom domain and its CORS rule (section 4).
 - **One Cloudflare token** serves everything here that's on Cloudflare: an account-owned API token, `eavesbard-tofu` (Manage account > Account API tokens), with two policies. One is scoped to Specified Domains, eavesbard.com and eavesbard.app, with Zone: Read (Cloudflare's list-zones call needs it), DNS: Edit and Dynamic URL Redirects: Edit; the other to R2 Buckets, `eavesbard-tofu-state`, with object read and write. The `cloudflare` provider uses the token as it is; for the state bucket, R2's S3 keys come from it by Cloudflare's rule (the access key ID is the token's ID, the secret the hex SHA-256 of the token), so there are no separate R2 keys to keep: the workflows pass the ID as `r2_access_key_id`, and the `run.sh` scripts hold it too. It's the repository secret `CLOUDFLARE_API_TOKEN` (for Actions and for Dependabot) and, on termina, in KDE Wallet (`secret-tool store --label='Cloudflare eavesbard-tofu' service cloudflare token eavesbard-tofu`). Rolling it means updating those three places, and its ID in the workflows and the `run.sh` scripts.
 - A scheduled GitHub Actions workflow runs the generator and opens pull requests (7.1).
 
 Suggested layout:
 
 ```
-/config            tag-map.json, pricing.json
+/config            tag-map.json, pricing.json, cloudflare.json
 /data              tracks.json (generated; do not edit by hand)
 /src               app entry point (app.tsx), index.html, settings, player.ts (playback state and actions)
 /src/library       index format and validation, tag mapping and index build
@@ -342,31 +347,27 @@ Suggested layout:
 /experiments       notes and results per experiment ID
 ```
 
-The repo contains no audio, but `data/tracks.json` is third-party content: its titles, descriptions and tags are Tabletop Audio's. The README should include a "Third-party content" section stating that the ambiences are by Tabletop Audio under CC BY-NC-ND 4.0, that audio is streamed from Tabletop Audio's own servers, that `data/tracks.json` is generated from tabletopaudio.com, and that none of it is covered by this repo's MIT licence. Tests sit next to the code they test (`*.test.ts`), and their fixtures use invented track entries and pages rather than copied data.
+The repo contains no audio, but `data/tracks.json` is third-party content: its titles, descriptions and tags are Tabletop Audio's. The README should include a "Third-party content" section stating that the ambiences are by Tabletop Audio under CC BY-NC-ND 4.0, that unmodified copies of the audio are served from Eavesbard's own R2 bucket (`audio.eavesbard.com`), that `data/tracks.json` is generated from tabletopaudio.com, and that none of it is covered by this repo's MIT licence. Tests sit next to the code they test (`*.test.ts`), and their fixtures use invented track entries and pages rather than copied data.
 
 ## 9. Experiments and open risks
 
 Each experiment gets a short write-up in `/experiments/<ID>.md` recording what was tried, the result and the decision.
 
-**E1 — Playing from sounds.tabletopaudio.com.**
+**E1 — Playing from audio.eavesbard.com.**
 
-- Local: play a track from a plain `<audio>` element on the deployed GitHub Pages origin and on localhost. Confirm it plays, seeks and fires `ended`, and that the browser sends no `Origin` header (check in dev tools).
-- Cast: load the same URL into the Default Media Receiver with `contentType: 'audio/mpeg'`. Confirm it plays, and that seeking and track-end events work. If the receiver gets a 403, find out whether it sends an `Origin` header.
-- _Do this first: the whole hosting plan depends on it._
+- Local: play a track from a plain `<audio>` element on `eavesbard.com` and on localhost. Confirm it plays, seeks and fires `ended`.
+- Cast: load the same URL into the Default Media Receiver with `contentType: 'audio/mpeg'`. Confirm it plays, and that seeking and track-end events work. Not yet re-tested on a Cast device since switching to `audio.eavesbard.com`.
 
 **E2 — Scraper and tag review.**
 
 - Write the generator and check its output against the site: track count, a sample of titles, descriptions and filenames, and every audio URL returning 206 to a non-CORS range request.
 - Review Tabletop Audio's tag facets and genres to finalise the setting list and draft `tag-map.json`.
 
-**E3 — Hosting fallbacks.** Only needed if E1 fails, or if Tabletop Audio asks us not to stream from their host.
-
-- Mirror a curated subset of fantasy tracks ourselves: into a Pages repo (keeping well under the roughly 1 GB site size guideline) or into Cloudflare R2. Either way, the index's `file` field would point at our copy, and the generator would gain a download step.
-- Mirroring the full library in a git repo is not an option: 529 tracks at around 14 MB each is well above GitHub's recommended repo size.
+**E3 — Self-hosting.** Done: the library is hosted in Cloudflare R2 (`eavesbard-audio`) and kept in sync by `scripts/build-index.ts` (section 4, 7.1). Hosting the files in a git repo was ruled out as well above GitHub's size guidelines.
 
 **E4 — Rate limits and the generator.**
 
-- sounds.tabletopaudio.com: expected to be a non-issue at about one audio request every ten minutes, but confirm across a full-length session.
+- `audio.eavesbard.com`: expected to be a non-issue at about one audio request every ten minutes, served from our own R2 bucket, but confirm across a full-length session.
 - Check that the generator works from GitHub Actions runners. Cloudflare may treat datacentre IP addresses differently from the requests tested so far.
 
 **E5 — In-browser Whisper.**

@@ -5,8 +5,9 @@ import { crossfadeGains, ramp } from "./fade.js";
  * Plays through the laptop's own output using two plain audio elements,
  * crossfading by ramping each element's volume.
  *
- * The elements must never set `crossOrigin` (and so can't be routed through
- * Web Audio): the audio host refuses requests that carry an Origin header.
+ * The elements don't set `crossOrigin` (and aren't routed through Web Audio).
+ * That rule came from Tabletop Audio's host; ours allows CORS for
+ * https://eavesbard.com and http://localhost:8080, but nothing here uses it.
  */
 export class LocalAdapter implements PlaybackAdapter {
   private readonly elements: [HTMLAudioElement, HTMLAudioElement];

@@ -26,6 +26,9 @@ jobs:
           disk-cache: ${{ github.workflow }}
           repository-cache: true
       - name: Regenerate data/tracks.json
+        # Used by build_index to upload new or changed audio files to the R2 bucket.
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: bazel run --noshow_progress --ui_event_filters=-info,-debug //scripts:build_index 2>&1 | tee "$RUNNER_TEMP/index.log"
       - name: Check for changes
         id: diff

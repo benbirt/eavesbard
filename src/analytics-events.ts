@@ -8,7 +8,7 @@ import type { Engine } from "./timeline.js";
 
 /** Where a played track's audio comes from, by host; anything unknown is reported by its hostname. */
 const SOURCES: Record<string, string> = {
-  "sounds.tabletopaudio.com": "tabletopaudio",
+  "audio.eavesbard.com": "tabletopaudio",
   "incompetech.com": "incompetech",
 };
 

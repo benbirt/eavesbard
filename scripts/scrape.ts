@@ -218,25 +218,42 @@ export function checkResult(result: BuildResult, previousCount: number, limits =
 /** Most tracks that may be missing their audio file before the host itself looks broken. */
 export const MAX_MISSING_FILES = 20;
 
+/** What a host says about a file, from a HEAD request. `status` is 0 if the request failed. */
+export interface RemoteFile {
+  status: number;
+  /** The ETag without its quotes; empty if the host gave none. */
+  etag: string;
+  /** Content-Length, or -1 if the host gave none. */
+  length: number;
+}
+
 /**
- * Splits off tracks whose audio file the host says isn't there (HTTP 403 or
- * 404, as it answers for a few). Any other answer, or a network error, counts
- * as present, so a blip can't empty the library. `status` fetches a file's
- * status; `concurrency` keeps the load on the host light.
+ * Whether two files match. Compares MD5 ETags when both are MD5s (R2's
+ * ETag for these uploads is the MD5), and falls back to length otherwise.
  */
-export async function findMissingFiles(
-  tracks: readonly IndexedTrack[],
-  status: (track: IndexedTrack) => Promise<number>,
-  concurrency = 4,
-): Promise<IndexedTrack[]> {
-  const missing: IndexedTrack[] = [];
+export function sameFile(a: RemoteFile, b: RemoteFile): boolean {
+  const md5 = /^[0-9a-f]{32}$/;
+  if (md5.test(a.etag) && md5.test(b.etag)) return a.etag === b.etag;
+  return a.length >= 0 && a.length === b.length;
+}
+
+/**
+ * Decides whether to keep our copy, copy from the source, or report the file
+ * missing. Keeps our copy if the source cannot be reached, so a source outage
+ * does not drop tracks we already host.
+ */
+export function copyAction(source: RemoteFile, own: RemoteFile): "keep" | "copy" | "missing" {
+  if (own.status === 200) return source.status === 200 && !sameFile(source, own) ? "copy" : "keep";
+  return source.status === 200 ? "copy" : "missing";
+}
+
+/** Runs `work` over `tracks` in small batches to keep the load on both hosts light. */
+export async function eachTrack<T>(
+  tracks: readonly T[],
+  work: (track: T) => Promise<void>,
+  concurrency = 2,
+): Promise<void> {
   for (let i = 0; i < tracks.length; i += concurrency) {
-    await Promise.all(
-      tracks.slice(i, i + concurrency).map(async (t) => {
-        const code = await status(t).catch(() => 0);
-        if (code === 403 || code === 404) missing.push(t);
-      }),
-    );
+    await Promise.all(tracks.slice(i, i + concurrency).map(work));
   }
-  return missing.sort((a, b) => a.id - b.id);
 }
