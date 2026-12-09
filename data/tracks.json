@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-06T22:57:32.589Z",
+  "generated": "2026-12-09T21:59:20.480Z",
   "tracks": [
     {
       "id": 1,
@@ -17538,6 +17538,38 @@
         "skirmish",
         "magic",
         "chants"
+      ]
+    },
+    {
+      "id": 537,
+      "title": "Metro Dead Drop",
+      "description": "No names. No faces.",
+      "genres": [
+        "modern"
+      ],
+      "file": "537_Metro_Dead_Drop",
+      "tags": {
+        "civ": [
+          "public",
+          "transit"
+        ],
+        "biome": [],
+        "mood": [
+          "tension"
+        ],
+        "action": [
+          "sneak",
+          "investigate"
+        ]
+      },
+      "keywords": [
+        "trains",
+        "subway",
+        "station",
+        "spies",
+        "espionage",
+        "sneak",
+        "crowds"
       ]
     }
   ]
