@@ -245,7 +245,7 @@ Both adapters implement one interface: play a track with a given fade duration, 
 
 - Uses the Google Cast Web Sender SDK (CAF) with the Default Media Receiver, so no receiver registration is needed.
 - Load requests set `contentType: 'audio/mpeg'`.
-- The receiver fetches the audio itself from `audio.eavesbard.com`. This has not been re-tested on a Cast device since switching hosts (E1).
+- The receiver fetches the audio itself from `audio.eavesbard.com`.
 - **Transitions:** fade-and-swap. Ramp the receiver volume down, load the next track, then ramp back up to the user's chosen level. A true crossfade isn't possible with the Default Media Receiver.
 - **Volume caveat:** this changes the device volume. Remember the user's level and always restore it, including on errors.
 - The Cast session must be started by a user gesture on the Cast button, once per session.
@@ -321,7 +321,7 @@ To know roughly how many people use Eavesbard, and so how much traffic it sends 
 - **Targets:** `bazel test //...` type-checks, builds and tests everything; `//src:site` is the deployable site; `bazel run //tools:serve` serves it on localhost.
 - **CI and deployment:** one GitHub Actions workflow runs the tests on every push and pull request, and deploys `//src:site` to GitHub Pages from `main`. All asset paths are relative, so the site works under the `/eavesbard/` path without configuration.
 - **DNS as code** (`dns/`): Eavesbard's two zones, eavesbard.com and eavesbard.app, are on Cloudflare, and every DNS record in them is OpenTofu with the `cloudflare/cloudflare` provider, pinned in the root `versions.tf` and `.terraform.lock.hcl` with PostHog's (7.11). eavesbard.com's apex A and AAAA records and its `www` CNAME point at GitHub Pages, not proxied so GitHub issues the certificate, and a TXT record verifies the domain for GitHub Pages. eavesbard.app only redirects: its apex and `www` point at a documentation address (192.0.2.1), proxied, and a Single Redirect rule (`dns/redirect.tf`) sends every request to the same path on eavesbard.com with a 301, keeping the query string. Neither domain sends mail, which each says with SPF (`v=spf1 -all`) and DMARC (`p=reject`) records. State is in the same R2 bucket under its own key. The DNS workflow (`.github/workflows/dns.yml`, calling `benbirt/github-infra`'s `tofu.yml`) plans on pull requests without locking state, applies on pushes and manual runs on main, and checks daily for drift (opening or commenting on a `drift` issue and failing when live configuration differs, closing the issue when it no longer does). `dns/run.sh plan` does the same from termina, and `dns/run.sh records` lists both zones' records and redirect rules with their IDs. Records or rules changed in Cloudflare's dashboard are undone by the next apply. `dns/audio.tf` also declares the `eavesbard-audio` R2 bucket, its `audio.eavesbard.com` custom domain and its CORS rule (section 4).
-- **One Cloudflare token** serves everything here that's on Cloudflare: an account-owned API token, `eavesbard-tofu` (Manage account > Account API tokens), with two policies. One is scoped to Specified Domains, eavesbard.com and eavesbard.app, with Zone: Read (Cloudflare's list-zones call needs it), DNS: Edit and Dynamic URL Redirects: Edit; the other to R2 Buckets, `eavesbard-tofu-state`, with object read and write. The `cloudflare` provider uses the token as it is; for the state bucket, R2's S3 keys come from it by Cloudflare's rule (the access key ID is the token's ID, the secret the hex SHA-256 of the token), so there are no separate R2 keys to keep: the workflows pass the ID as `r2_access_key_id`, and the `run.sh` scripts hold it too. It's the repository secret `CLOUDFLARE_API_TOKEN` (for Actions and for Dependabot) and, on termina, in KDE Wallet (`secret-tool store --label='Cloudflare eavesbard-tofu' service cloudflare token eavesbard-tofu`). Rolling it means updating those three places, and its ID in the workflows and the `run.sh` scripts.
+- **One Cloudflare token** serves everything here that's on Cloudflare: an account-owned API token, `eavesbard-tofu` (Manage account > Account API tokens). It can manage DNS records and redirects in the two zones (eavesbard.com and eavesbard.app), and R2 (the OpenTofu state bucket and the audio bucket). The `cloudflare` provider uses it directly. The weekly index job uses it to upload audio (7.1). For the state bucket, R2's S3 keys come from the token by Cloudflare's rule (the access key ID is the token's ID, and the secret is the hex SHA-256 of the token), so there are no separate R2 keys to keep. The workflows pass the ID as `r2_access_key_id`, and the `run.sh` scripts hold it too. It is stored as the repository secret `CLOUDFLARE_API_TOKEN` (for Actions and for Dependabot) and, on termina, in KDE Wallet (`secret-tool store --label='Cloudflare eavesbard-tofu' service cloudflare token eavesbard-tofu`). Rolling it means updating those three places, and its ID in the workflows and the `run.sh` scripts.
 - A scheduled GitHub Actions workflow runs the generator and opens pull requests (7.1).
 
 Suggested layout:
@@ -353,10 +353,10 @@ The repo contains no audio, but `data/tracks.json` is third-party content: its t
 
 Each experiment gets a short write-up in `/experiments/<ID>.md` recording what was tried, the result and the decision.
 
-**E1 — Playing from audio.eavesbard.com.**
+**E1 — Playing from audio.eavesbard.com.** Playback in the browser and on a Cast device confirmed working (2026-12-09).
 
 - Local: play a track from a plain `<audio>` element on `eavesbard.com` and on localhost. Confirm it plays, seeks and fires `ended`.
-- Cast: load the same URL into the Default Media Receiver with `contentType: 'audio/mpeg'`. Confirm it plays, and that seeking and track-end events work. Not yet re-tested on a Cast device since switching to `audio.eavesbard.com`.
+- Cast: load the same URL into the Default Media Receiver with `contentType: 'audio/mpeg'`. Confirm it plays, and that seeking and track-end events work.
 
 **E2 — Scraper and tag review.**
 
