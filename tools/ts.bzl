@@ -13,7 +13,7 @@ def ts_lib(name, srcs, deps = [], tsconfig = "//:tsconfig", **kwargs):
         source_map = True,
         tsconfig = tsconfig,
         deps = deps,
-        **kwargs
+        **kwargs,
     )
 
 def ts_tests(name, srcs, deps = [], data = []):
