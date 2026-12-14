@@ -29,7 +29,8 @@ load("@aspect_rules_js//js:defs.bzl", "js_binary", "js_library")
         name = name,
         data = [
             "//experiments:paths",
-            "//src:app",
+            "//src/classify",
+            "//src/eval:scenarios",
         ],
         entry_point = entry,
     )
@@ -43,6 +44,11 @@ load("@aspect_rules_js//js:defs.bzl", "js_binary", "js_library")
 js_library(
     name = "common",
     srcs = ["common.mjs"],
+    data = [
+        "//src/classify",
+        "//src/eval:scenarios",
+        "//src/library",
+    ],
     deps = [
         "//experiments:node_modules/@huggingface/transformers",
         "//experiments:paths",
@@ -52,10 +58,7 @@ js_library(
 [
     js_binary(
         name = entry.removesuffix(".mjs").replace("-", "_"),
-        data = [
-            ":common",
-            "//src:app",
-        ],
+        data = [":common"],
         entry_point = entry,
     )
     for entry in [

@@ -1,0 +1,32 @@
+load("//tools:ts.bzl", "ts_lib")
+
+ts_lib(
+    name = "ui",
+    srcs = glob([
+        "*.ts",
+        "*.tsx",
+    ]),
+    visibility = ["//src:__pkg__"],
+    deps = [
+        "//:node_modules/@preact/signals",
+        "//:node_modules/preact",
+        "//src:analytics",
+        "//src:director",
+        "//src:downloads",
+        "//src:gpu",
+        "//src:library_data",
+        "//src:listener",
+        "//src:local_models",
+        "//src:other_tabs",
+        "//src:player",
+        "//src:settings",
+        "//src:timeline",
+        "//src/art",
+        "//src/library",
+        "//src/llm:protocol",
+        "//src/llm:scene_llm",
+        "//src/pick:protocol",
+        "//src/scene",
+        "//src/stt",
+    ],
+)

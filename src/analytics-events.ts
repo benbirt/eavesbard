@@ -2,7 +2,7 @@
 // Pure, so it can be tested without a browser or PostHog. The PostHog
 // configuration (insights, funnels) refers to these event names.
 
-import type { Output } from "./player.js";
+import type { Output } from "./playback/adapter.js";
 import type { SpeechModel } from "./stt/protocol.js";
 import type { Engine } from "./timeline.js";
 

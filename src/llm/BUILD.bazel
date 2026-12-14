@@ -1,0 +1,65 @@
+load("@aspect_rules_esbuild//esbuild:defs.bzl", "esbuild")
+load("//tools:ts.bzl", "ts_lib")
+
+ts_lib(
+    name = "protocol",
+    srcs = ["llm-protocol.ts"],
+    visibility = ["//src:__subpackages__"],
+)
+
+ts_lib(
+    name = "resumable_fetch",
+    srcs = ["resumable-fetch.ts"],
+    visibility = ["//src:__pkg__"],
+)
+
+ts_lib(
+    name = "client",
+    srcs = ["llm-client.ts"],
+    visibility = ["//src:__subpackages__"],
+    deps = [
+        ":protocol",
+        "//src:assets",
+        "//src:downloads",
+    ],
+)
+
+ts_lib(
+    name = "scene_llm",
+    srcs = ["scene-llm.ts"],
+    visibility = ["//src:__subpackages__"],
+    deps = [
+        ":client",
+        ":protocol",
+        "//:node_modules/@preact/signals",
+        "//src:downloads",
+        "//src:gpu",
+        "//src:timeline",
+        "//src/classify",
+        "//src/library",
+    ],
+)
+
+ts_lib(
+    name = "worker",
+    srcs = ["llm-worker.ts"],
+    deps = [
+        ":protocol",
+        "//:node_modules/@huggingface/transformers",
+        "//src:gpu",
+        "//src:ml_env",
+        "//src/classify",
+    ],
+)
+
+esbuild(
+    name = "worker_bundle",
+    srcs = [":worker"],
+    entry_point = "llm-worker.js",
+    format = "esm",
+    minify = True,
+    output = "bundle/llm-worker.js",
+    sourcemap = "linked",
+    target = "chrome120",
+    visibility = ["//src:__pkg__"],
+)

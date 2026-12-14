@@ -10,7 +10,7 @@ ts_lib(
     deps = [
         "//:node_modules/@benbirt/posthog-dashboard",
         "//:node_modules/@types/node",
-        "//src:app",
+        "//src:analytics_events",
     ],
 )
 
@@ -36,7 +36,7 @@ tf_deploy(
     ],
     data = [
         ":insights",
-        "//config:cloudflare.json",
+        "//config:cloudflare",
     ],
     providers = ["@tf_providers//posthog/posthog"],
     deps = ["@posthog//dashboard"],

@@ -3,25 +3,29 @@ load("@aspect_rules_js//js:defs.bzl", "js_library")
 js_library(
     name = "tag_map",
     srcs = ["tag-map.json"],
-    visibility = ["//visibility:public"],
+    visibility = [
+        "//scripts:__pkg__",
+        "//src:__pkg__",
+    ],
 )
 
 js_library(
     name = "pricing",
     srcs = ["pricing.json"],
-    visibility = ["//visibility:public"],
+    visibility = ["//src/classify:__pkg__"],
 )
 
 # Eavesbard's Cloudflare account ID, audio bucket name and audio host
-# (audio.eavesbard.com), kept in one place (cloudflare.json). The account ID is
-# not secret. `exports_files` is for the OpenTofu configurations (`//dns` and
-# `//posthog`). `:cloudflare` is for TypeScript. Nothing imports `:cloudflare`
-# yet. A later change makes the app and the index script read the audio host
-# and bucket from it.
-exports_files(["cloudflare.json"])
-
+# (audio.eavesbard.com), kept in one place. The account ID is not secret. The
+# OpenTofu configurations (`//dns` and `//posthog`) read it as well as the
+# TypeScript.
 js_library(
     name = "cloudflare",
     srcs = ["cloudflare.json"],
-    visibility = ["//visibility:public"],
+    visibility = [
+        "//dns:__pkg__",
+        "//posthog:__pkg__",
+        "//scripts:__pkg__",
+        "//src:__pkg__",
+    ],
 )

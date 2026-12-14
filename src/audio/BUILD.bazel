@@ -1,0 +1,31 @@
+load("@aspect_rules_esbuild//esbuild:defs.bzl", "esbuild")
+load("//tools:ts.bzl", "ts_lib")
+
+ts_lib(
+    name = "mic",
+    srcs = ["mic.ts"],
+    visibility = ["//src:__subpackages__"],
+    deps = [
+        "//src:assets",
+        "//src/stt",
+    ],
+)
+
+ts_lib(
+    name = "capture_worklet",
+    srcs = [
+        "capture-worklet.ts",
+        "worklet-scope.d.ts",
+    ],
+)
+
+esbuild(
+    name = "capture_worklet_bundle",
+    srcs = [":capture_worklet"],
+    entry_point = "capture-worklet.js",
+    format = "esm",
+    minify = True,
+    output = "bundle/capture-worklet.js",
+    target = "chrome120",
+    visibility = ["//src:__pkg__"],
+)

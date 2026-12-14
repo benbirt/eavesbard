@@ -21,3 +21,6 @@ export interface PlaybackAdapter {
   /** Where the current track is, in seconds, if known. */
   position(): { currentS: number; durationS: number } | undefined;
 }
+
+/** Which output device plays: this browser, or a Cast device. */
+export type Output = "local" | "cast";

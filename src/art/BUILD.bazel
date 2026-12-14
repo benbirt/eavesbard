@@ -1,0 +1,28 @@
+load("//tools:ts.bzl", "ts_lib", "ts_tests")
+
+TESTS = glob(["*.test.ts"])
+
+ts_lib(
+    name = "art",
+    srcs = glob(
+        ["*.ts"],
+        exclude = TESTS,
+    ),
+    visibility = ["//src:__subpackages__"],
+    deps = ["//src/library"],
+)
+
+filegroup(
+    name = "images",
+    srcs = glob(["*.webp"]),
+    visibility = ["//src:__pkg__"],
+)
+
+ts_tests(
+    name = "tests",
+    srcs = TESTS,
+    deps = [
+        ":art",
+        "//src/library",
+    ],
+)

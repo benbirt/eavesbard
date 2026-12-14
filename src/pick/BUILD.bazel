@@ -1,0 +1,62 @@
+load("@aspect_rules_esbuild//esbuild:defs.bzl", "esbuild")
+load("//tools:ts.bzl", "ts_lib", "ts_tests")
+
+TESTS = glob(["*.test.ts"])
+
+ts_lib(
+    name = "protocol",
+    srcs = ["embed-protocol.ts"],
+    visibility = ["//src:__subpackages__"],
+)
+
+ts_lib(
+    name = "pick",
+    srcs = glob(
+        ["*.ts"],
+        exclude = TESTS + [
+            "embed-protocol.ts",
+            "embed-worker.ts",
+        ],
+    ),
+    visibility = ["//src:__subpackages__"],
+    deps = [
+        ":protocol",
+        "//:node_modules/@preact/signals",
+        "//src:assets",
+        "//src:downloads",
+        "//src/classify",
+        "//src/library",
+        "//src/scene",
+    ],
+)
+
+ts_lib(
+    name = "worker",
+    srcs = ["embed-worker.ts"],
+    deps = [
+        ":protocol",
+        "//:node_modules/@huggingface/transformers",
+        "//src:ml_env",
+    ],
+)
+
+esbuild(
+    name = "worker_bundle",
+    srcs = [":worker"],
+    entry_point = "embed-worker.js",
+    format = "esm",
+    minify = True,
+    output = "bundle/embed-worker.js",
+    sourcemap = "linked",
+    target = "chrome120",
+    visibility = ["//src:__pkg__"],
+)
+
+ts_tests(
+    name = "tests",
+    srcs = TESTS,
+    deps = [
+        ":pick",
+        "//src/library",
+    ],
+)

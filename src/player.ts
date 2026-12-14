@@ -3,7 +3,7 @@
 
 import { signal } from "@preact/signals";
 import { countTrackStarted } from "./analytics.js";
-import type { PlaybackAdapter, PlaybackEvent } from "./playback/adapter.js";
+import type { Output, PlaybackAdapter, PlaybackEvent } from "./playback/adapter.js";
 import { CastAdapter, loadCastSdk } from "./playback/cast.js";
 import { LocalAdapter } from "./playback/local.js";
 import type { LibraryTrack } from "./library/tag-map.js";
@@ -15,7 +15,7 @@ const FADE_MS = 4000;
 /** How long to let Cast discovery run before suggesting why it found nothing. */
 const CAST_HINT_DELAY_MS = 8000;
 
-export type Output = "local" | "cast";
+export type { Output };
 
 export interface CastStatus {
   /** undefined while the SDK is loading. */

@@ -29,7 +29,8 @@ js_binary(
     data = [
         "score-lib.mjs",
         "//experiments:paths",
-        "//src:app",
+        "//src/classify",
+        "//src/scene",
     ],
     entry_point = "sim.mjs",
 )

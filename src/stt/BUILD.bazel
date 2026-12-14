@@ -1,0 +1,41 @@
+load("@aspect_rules_esbuild//esbuild:defs.bzl", "esbuild")
+load("//tools:ts.bzl", "ts_lib", "ts_tests")
+
+TESTS = glob(["*.test.ts"])
+
+ts_lib(
+    name = "stt",
+    srcs = glob(
+        ["*.ts"],
+        exclude = TESTS + ["worker.ts"],
+    ),
+    visibility = ["//src:__subpackages__"],
+)
+
+ts_lib(
+    name = "worker",
+    srcs = ["worker.ts"],
+    deps = [
+        ":stt",
+        "//:node_modules/@huggingface/transformers",
+        "//src:ml_env",
+    ],
+)
+
+esbuild(
+    name = "worker_bundle",
+    srcs = [":worker"],
+    entry_point = "worker.js",
+    format = "esm",
+    minify = True,
+    output = "bundle/stt-worker.js",
+    sourcemap = "linked",
+    target = "chrome120",
+    visibility = ["//src:__pkg__"],
+)
+
+ts_tests(
+    name = "tests",
+    srcs = TESTS,
+    deps = [":stt"],
+)

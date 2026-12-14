@@ -1,0 +1,65 @@
+load("@aspect_rules_esbuild//esbuild:defs.bzl", "esbuild")
+load("//tools:ts.bzl", "ts_lib", "ts_tests")
+
+TESTS = glob(["*.test.ts"])
+
+# The scenario sets, which need no browser.
+ts_lib(
+    name = "scenarios",
+    srcs = [
+        "large-set.ts",
+        "scenarios.ts",
+        "test-set.ts",
+    ] + glob(["large/*.ts"]),
+    visibility = [
+        "//experiments:__subpackages__",
+        "//scripts:__pkg__",
+    ],
+    deps = ["//src/library"],
+)
+
+ts_lib(
+    name = "llm_eval",
+    srcs = [
+        "llm-eval.ts",
+        "llm-variants.ts",
+        "stt-eval.ts",
+    ],
+    deps = [
+        ":scenarios",
+        "//:node_modules/@huggingface/transformers",
+        "//src:local_models",
+        "//src:ml_env",
+        "//src/classify",
+        "//src/library",
+        "//src/llm:client",
+        "//src/llm:protocol",
+        "//src/pick",
+        "//src/stt",
+    ],
+)
+
+esbuild(
+    name = "llm_eval_bundle",
+    srcs = [":llm_eval"],
+    entry_point = "llm-eval.js",
+    format = "esm",
+    output = "bundle/llm-eval.js",
+    target = "chrome120",
+    visibility = ["//src:__pkg__"],
+)
+
+filegroup(
+    name = "page",
+    srcs = ["llm-eval.html"],
+    visibility = ["//src:__pkg__"],
+)
+
+ts_tests(
+    name = "tests",
+    srcs = TESTS,
+    deps = [
+        ":scenarios",
+        "//src/library",
+    ],
+)
