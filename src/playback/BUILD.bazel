@@ -1,0 +1,18 @@
+load("//tools:ts.bzl", "ts_lib", "ts_tests")
+
+TESTS = glob(["*.test.ts"])
+
+ts_lib(
+    name = "playback",
+    srcs = glob(
+        ["*.ts"],
+        exclude = TESTS,
+    ),
+    visibility = ["//src:__subpackages__"],
+)
+
+ts_tests(
+    name = "tests",
+    srcs = TESTS,
+    deps = [":playback"],
+)

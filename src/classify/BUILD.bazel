@@ -1,0 +1,31 @@
+load("//tools:ts.bzl", "ts_lib", "ts_tests")
+
+TESTS = glob(["*.test.ts"])
+
+ts_lib(
+    name = "classify",
+    srcs = glob(
+        ["*.ts"],
+        exclude = TESTS,
+    ),
+    visibility = [
+        "//experiments:__subpackages__",
+        "//scripts:__pkg__",
+        "//src:__subpackages__",
+    ],
+    deps = [
+        "//:node_modules/@anthropic-ai/sdk",
+        "//config:pricing",
+        "//src/library",
+        "//src/scene",
+    ],
+)
+
+ts_tests(
+    name = "tests",
+    srcs = TESTS,
+    deps = [
+        ":classify",
+        "//src/library",
+    ],
+)

@@ -6,7 +6,7 @@
 import { signal } from "@preact/signals";
 import { type AnalyticsEvent, mayCount, sessionMinutes, trackSource } from "./analytics-events.js";
 import { assetUrl } from "./assets.js";
-import type { Output } from "./player.js";
+import type { Output } from "./playback/adapter.js";
 import { replaying } from "./replay-flag.js";
 import { loadSetting, saveSetting } from "./settings.js";
 

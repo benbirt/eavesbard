@@ -3,12 +3,15 @@
 // covers every script the page loads; the page passes the same query on to
 // its worker and worklet (src/assets.ts).
 //
-//   node stamp-html.mjs <index.html> <out.html> <script>...
+//   node stamp-html.mjs <index.html> <out.html> <file>...
+//
+// Files other than .js (the bundles' source maps) are left out of the hash.
 
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 
-const [htmlPath, outPath, ...scripts] = process.argv.slice(2);
+const [htmlPath, outPath, ...files] = process.argv.slice(2);
+const scripts = files.filter((file) => file.endsWith(".js"));
 const hash = createHash("sha256");
 for (const script of scripts.sort()) hash.update(readFileSync(script));
 const version = hash.digest("hex").slice(0, 12);

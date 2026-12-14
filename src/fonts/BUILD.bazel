@@ -1,0 +1,8 @@
+filegroup(
+    name = "fonts",
+    srcs = [
+        "OFL.txt",
+        "cinzel-latin.woff2",
+    ],
+    visibility = ["//src:__pkg__"],
+)

@@ -17,14 +17,14 @@ npm_link_package(
 ts_config(
     name = "tsconfig",
     src = "tsconfig.json",
-    visibility = ["//visibility:public"],
+    visibility = ["//:__subpackages__"],
 )
 
 # Node code: tests and scripts.
 ts_config(
     name = "tsconfig_node",
     src = "tsconfig.node.json",
-    visibility = ["//visibility:public"],
+    visibility = ["//:__subpackages__"],
     deps = [":tsconfig"],
 )
 

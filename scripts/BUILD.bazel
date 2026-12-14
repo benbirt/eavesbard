@@ -13,7 +13,10 @@ ts_lib(
     deps = [
         "//:node_modules/@types/node",
         "//:node_modules/acorn",
-        "//src:app",
+        "//config:cloudflare",
+        "//src:tracks",
+        "//src/classify",
+        "//src/eval:scenarios",
         "//src/library",
     ],
 )
@@ -32,7 +35,11 @@ ts_tests(
         "//config:tag_map",
         "//data:tracks",
     ],
-    deps = [":scripts"],
+    deps = [
+        ":scripts",
+        "//src/library",
+        "//src/scene",
+    ],
 )
 
 # Shows how config/tag-map.json sorts the tracks (see the file header).

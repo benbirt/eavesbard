@@ -8,7 +8,11 @@ ts_lib(
         ["*.ts"],
         exclude = TESTS,
     ),
-    visibility = ["//visibility:public"],
+    visibility = [
+        "//experiments:__subpackages__",
+        "//scripts:__pkg__",
+        "//src:__subpackages__",
+    ],
 )
 
 ts_tests(

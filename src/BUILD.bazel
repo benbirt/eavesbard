@@ -3,33 +3,214 @@ load("@aspect_rules_js//js:defs.bzl", "js_run_binary")
 load("@bazel_lib//lib:copy_to_directory.bzl", "copy_to_directory")
 load("//tools:ts.bzl", "ts_lib", "ts_tests")
 
-TESTS = glob(["**/*.test.ts"])
+SRC = ["//src:__subpackages__"]
 
 ts_lib(
-    name = "app",
-    srcs = glob(
-        [
-            "**/*.ts",
-            "**/*.tsx",
-        ],
-        exclude = TESTS,
-    ),
-    visibility = [
-        "//experiments:__subpackages__",
-        "//posthog:__pkg__",
-        "//scripts:__pkg__",
-    ],
+    name = "assets",
+    srcs = ["assets.ts"],
+    visibility = SRC,
+)
+
+ts_lib(
+    name = "gpu",
+    srcs = ["gpu.ts"],
+    visibility = SRC,
+)
+
+ts_lib(
+    name = "replay_flag",
+    srcs = ["replay-flag.ts"],
+)
+
+ts_lib(
+    name = "settings",
+    srcs = ["settings.ts"],
+    visibility = SRC,
+)
+
+ts_lib(
+    name = "other_tabs",
+    srcs = ["other-tabs.ts"],
+    visibility = SRC,
+    deps = ["//:node_modules/@preact/signals"],
+)
+
+ts_lib(
+    name = "timeline",
+    srcs = ["timeline.ts"],
+    visibility = SRC,
     deps = [
-        "//:node_modules/@anthropic-ai/sdk",
-        "//:node_modules/@huggingface/transformers",
         "//:node_modules/@preact/signals",
-        "//:node_modules/posthog-js",
-        "//:node_modules/preact",
-        "//config:cloudflare",
-        "//config:pricing",
+        "//src/library",
+    ],
+)
+
+ts_lib(
+    name = "tracks",
+    srcs = ["tracks.ts"],
+    visibility = ["//scripts:__pkg__"],
+    deps = ["//config:cloudflare"],
+)
+
+ts_lib(
+    name = "library_data",
+    srcs = ["library-data.ts"],
+    visibility = SRC,
+    deps = [
         "//config:tag_map",
         "//data:tracks",
         "//src/library",
+    ],
+)
+
+ts_lib(
+    name = "analytics_events",
+    srcs = ["analytics-events.ts"],
+    visibility = ["//posthog:__pkg__"],
+    deps = [
+        ":timeline",
+        "//src/playback",
+        "//src/stt",
+    ],
+)
+
+ts_lib(
+    name = "analytics_client",
+    srcs = ["analytics-client.ts"],
+    deps = [
+        ":analytics_events",
+        "//:node_modules/posthog-js",
+    ],
+)
+
+ts_lib(
+    name = "analytics",
+    srcs = ["analytics.ts"],
+    visibility = SRC,
+    deps = [
+        ":analytics_client",
+        ":analytics_events",
+        ":assets",
+        ":replay_flag",
+        ":settings",
+        "//:node_modules/@preact/signals",
+        "//src/playback",
+    ],
+)
+
+ts_lib(
+    name = "downloads",
+    srcs = ["downloads.ts"],
+    visibility = SRC,
+    deps = [
+        ":analytics",
+        ":settings",
+        "//:node_modules/@preact/signals",
+    ],
+)
+
+ts_lib(
+    name = "ml_env",
+    srcs = ["ml-env.ts"],
+    visibility = SRC,
+    deps = [
+        "//:node_modules/@huggingface/transformers",
+        "//src/llm:resumable_fetch",
+    ],
+)
+
+ts_lib(
+    name = "listener",
+    srcs = ["listener.ts"],
+    visibility = SRC,
+    deps = [
+        ":assets",
+        ":downloads",
+        ":gpu",
+        ":replay_flag",
+        ":settings",
+        ":timeline",
+        "//:node_modules/@preact/signals",
+        "//src/audio:mic",
+        "//src/stt",
+    ],
+)
+
+ts_lib(
+    name = "player",
+    srcs = ["player.ts"],
+    visibility = SRC,
+    deps = [
+        ":analytics",
+        ":timeline",
+        ":tracks",
+        "//:node_modules/@preact/signals",
+        "//src/library",
+        "//src/playback",
+    ],
+)
+
+ts_lib(
+    name = "local_models",
+    srcs = ["local-models.ts"],
+    visibility = SRC,
+    deps = [
+        ":library_data",
+        ":replay_flag",
+        "//src/classify",
+        "//src/library",
+        "//src/llm:scene_llm",
+        "//src/pick",
+    ],
+)
+
+ts_lib(
+    name = "director",
+    srcs = ["director.ts"],
+    visibility = SRC,
+    deps = [
+        ":analytics",
+        ":downloads",
+        ":gpu",
+        ":library_data",
+        ":listener",
+        ":local_models",
+        ":other_tabs",
+        ":player",
+        ":settings",
+        ":timeline",
+        "//:node_modules/@preact/signals",
+        "//src/classify",
+        "//src/library",
+        "//src/llm:protocol",
+        "//src/llm:scene_llm",
+        "//src/pick",
+        "//src/pick:protocol",
+        "//src/scene",
+    ],
+)
+
+ts_lib(
+    name = "replay",
+    srcs = ["replay.ts"],
+    deps = [
+        ":director",
+        ":downloads",
+        ":listener",
+        ":local_models",
+        ":timeline",
+        "//src/library",
+        "//src/llm:scene_llm",
+    ],
+)
+
+ts_lib(
+    name = "app",
+    srcs = ["app.tsx"],
+    deps = [
+        ":replay",
+        "//:node_modules/preact",
+        "//src/ui",
     ],
 )
 
@@ -44,46 +225,9 @@ esbuild(
     target = "chrome120",
 )
 
-# Speech-to-text worker (transformers.js), loaded by the page on demand.
 esbuild(
-    name = "stt_worker",
-    srcs = [":app"],
-    entry_point = "stt/worker.js",
-    format = "esm",
-    minify = True,
-    output = "stt-worker.js",
-    sourcemap = "linked",
-    target = "chrome120",
-)
-
-# Local track search (embeddings), loaded on demand.
-esbuild(
-    name = "embed_worker",
-    srcs = [":app"],
-    entry_point = "pick/embed-worker.js",
-    format = "esm",
-    minify = True,
-    output = "embed-worker.js",
-    sourcemap = "linked",
-    target = "chrome120",
-)
-
-esbuild(
-    name = "llm_worker",
-    srcs = [":app"],
-    entry_point = "llm/llm-worker.js",
-    format = "esm",
-    minify = True,
-    output = "llm-worker.js",
-    sourcemap = "linked",
-    target = "chrome120",
-)
-
-# Usage analytics (PostHog), loaded only when a visit may be counted
-# (src/analytics.ts), so it stays out of the main bundle.
-esbuild(
-    name = "analytics_client",
-    srcs = [":app"],
+    name = "analytics_client_bundle",
+    srcs = [":analytics_client"],
     entry_point = "analytics-client.js",
     format = "esm",
     minify = True,
@@ -92,26 +236,17 @@ esbuild(
     target = "chrome120",
 )
 
-esbuild(
-    name = "capture_worklet",
-    srcs = [":app"],
-    entry_point = "audio/capture-worklet.js",
-    format = "esm",
-    minify = True,
-    output = "capture-worklet.js",
-    target = "chrome120",
-)
-
+# Every script the page loads: the worker and worklet bundles are built by the
+# packages that hold their entry points.
 SCRIPTS = [
-    "main.js",
-    "analytics-posthog.js",
-    "stt-worker.js",
-    "embed-worker.js",
-    "llm-worker.js",
-    "capture-worklet.js",
+    ":analytics_client_bundle",
+    ":bundle",
+    "//src/audio:capture_worklet_bundle",
+    "//src/llm:worker_bundle",
+    "//src/pick:worker_bundle",
+    "//src/stt:worker_bundle",
 ]
 
-# index.html with a version hash on the bundle's URL, to defeat stale caches.
 js_run_binary(
     name = "stamped_html",
     srcs = ["index.html"] + SCRIPTS,
@@ -119,12 +254,11 @@ js_run_binary(
     args = [
         "$(rootpath index.html)",
         "$(rootpath stamped/index.html)",
-    ] + ["$(rootpath %s)" % s for s in SCRIPTS],
+    ] + ["$(rootpaths %s)" % s for s in SCRIPTS],
     tool = "//tools:stamp_html",
 )
 
-# ONNX Runtime's WebAssembly build, served from our site rather than a CDN
-# (the worker points transformers.js at ./ort/).
+# ONNX Runtime's WebAssembly, loaded from the site itself (see ml-env.ts).
 copy_to_directory(
     name = "ort",
     srcs = ["//:node_modules/onnxruntime-web/dir"],
@@ -133,54 +267,56 @@ copy_to_directory(
     replace_prefixes = {"**/dist/": ""},
 )
 
-# The deployable static site: everything GitHub Pages serves.
+# Bundles built in other packages sit at the top of the site, beside main.js.
+BUNDLE_PREFIXES = {
+    "audio/bundle/": "",
+    "llm/bundle/": "",
+    "pick/bundle/": "",
+    "stt/bundle/": "",
+}
+
 copy_to_directory(
     name = "site",
-    srcs = [
-        ":analytics_client",
-        ":bundle",
-        ":capture_worklet",
-        ":embed_worker",
-        ":llm_worker",
+    srcs = SCRIPTS + [
         ":ort",
         ":stamped_html",
-        ":stt_worker",
-    ] + glob([
-        "art/*.webp",
-        "fonts/*",
-    ]),
-    replace_prefixes = {"stamped/": ""},
-    visibility = ["//visibility:public"],
+        "//src/art:images",
+        "//src/fonts",
+    ],
+    replace_prefixes = BUNDLE_PREFIXES | {"stamped/": ""},
+    visibility = [
+        "//experiments:__subpackages__",
+        "//tools:__pkg__",
+    ],
 )
 
-# The LLM evaluation page (experiment E9), alongside the site; not deployed.
-# Run with experiments/e9/browser-eval.mjs.
-esbuild(
-    name = "llm_eval",
-    srcs = [":app"],
-    entry_point = "eval/llm-eval.js",
-    format = "esm",
-    output = "llm-eval.js",
-    target = "chrome120",
-)
-
+# The model evaluation page (experiment E9), run in headless Chrome.
 copy_to_directory(
     name = "eval_site",
     srcs = [
-        "eval/llm-eval.html",
-        ":capture_worklet",
-        ":embed_worker",
-        ":llm_eval",
-        ":llm_worker",
         ":ort",
-        ":stt_worker",
+        "//src/audio:capture_worklet_bundle",
+        "//src/eval:llm_eval_bundle",
+        "//src/eval:page",
+        "//src/llm:worker_bundle",
+        "//src/pick:worker_bundle",
+        "//src/stt:worker_bundle",
     ],
-    replace_prefixes = {"eval/": ""},
+    replace_prefixes = BUNDLE_PREFIXES | {
+        "eval/": "",
+        "eval/bundle/": "",
+    },
     visibility = ["//experiments:__subpackages__"],
 )
+
+TESTS = glob(["*.test.ts"])
 
 ts_tests(
     name = "tests",
     srcs = TESTS,
-    deps = [":app"],
+    deps = [
+        ":analytics_events",
+        ":settings",
+        ":tracks",
+    ],
 )

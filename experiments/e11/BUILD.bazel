@@ -7,8 +7,8 @@ js_binary(
     data = [
         "//experiments:node_modules/playwright-core",
         "//experiments:paths",
-        "//src:app",
         "//src:eval_site",
+        "//src/eval:scenarios",
     ],
     entry_point = "stt-eval.mjs",
 )

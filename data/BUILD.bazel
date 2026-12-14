@@ -4,5 +4,8 @@ load("@aspect_rules_js//js:defs.bzl", "js_library")
 js_library(
     name = "tracks",
     srcs = ["tracks.json"],
-    visibility = ["//visibility:public"],
+    visibility = [
+        "//scripts:__pkg__",
+        "//src:__pkg__",
+    ],
 )
