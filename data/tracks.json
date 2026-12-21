@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-09T21:59:20.480Z",
+  "generated": "2026-12-21T06:41:08.679Z",
   "tracks": [
     {
       "id": 1,
@@ -17570,6 +17570,35 @@
         "espionage",
         "sneak",
         "crowds"
+      ]
+    },
+    {
+      "id": 538,
+      "title": "Wildwood Clan",
+      "description": "Hunter gatherers congregate around a fire.",
+      "genres": [
+        "modern"
+      ],
+      "file": "538_Wildwood_Clan",
+      "tags": {
+        "civ": [
+          "outposts"
+        ],
+        "biome": [
+          "forest"
+        ],
+        "mood": [
+          "peaceful"
+        ],
+        "action": []
+      },
+      "keywords": [
+        "woods",
+        "forest",
+        "campsite",
+        "campfire",
+        "cooking",
+        "primitive"
       ]
     }
   ]
